@@ -25,6 +25,12 @@ let
     test -d ${oracle}/usr/share/pki/ca-trust-source
     exec ${pkgs.bash}/bin/bash ${updateScript} "$@"
   '';
+  googleChrome = pkgs.google-chrome.overrideAttrs (old: {
+    postFixup = (old.postFixup or "") + ''
+      substituteInPlace $out/bin/google-chrome-stable \
+        --replace-fail '--simulate-outdated-no-au=' '--autoConnect --simulate-outdated-no-au='
+    '';
+  });
   trustOFSLocalCaNss = pkgs.writeShellScript "trust-ofs-local-ca-nss-databases" ''
     set -eu
     for db in /home/ton/.pki/nssdb /home/ton/.local/share/nixos/pki/nssdb; do
@@ -36,7 +42,7 @@ let
 in {
   nixpkgs.config.allowUnfreePredicate = pkg:
     lib.getName pkg == "google-chrome";
-  environment.systemPackages = [ pkgs.google-chrome pkgs.nss.tools updateTrust ];
+  environment.systemPackages = [ googleChrome pkgs.nss.tools updateTrust ];
 
   # Runtime links keep all trust material and private keys outside /nix/store.
   environment.etc = {

@@ -7,6 +7,9 @@
   ];
   boot.kernelModules = [ "t2bce_audio" "uhid" ];
 
+  # The pinned T2 kernel patchset has suspend/resume callbacks, but T2 can
+  # reset the Touch Bar USB device during sleep. Re-handshake on reset-resume;
+  # also free the legacy plane state before the 6.18 reset callback recreates it.
   # Linux 6.18.57 can load this alternative alongside the normal button driver.
   # It binds PNP0C0C/LNXPWRBN and sends signal 38 (SIGRTMIN+4) directly to PID 1,
   # bypassing evdev grabs, GNOME and logind's HandlePowerKey=lock policy.
@@ -18,9 +21,15 @@
   # fixed-event enumeration prerequisite. LNXPWRBN:00 otherwise has no input
   # device, so blacklisting tiny_power_button alone leaves the key inert.
   # Upstream: ab06eb9204010c61e754bf4e71ee6f554584714d.
-  boot.kernelPatches = [ {
-    name = "acpi-fixed-event-buttons";
-    patch = ./patches/acpi-fixed-event-buttons.patch;
-    structuredExtraConfig.ACPI_TINY_POWER_BUTTON = lib.kernel.no;
-  } ];
+  boot.kernelPatches = [
+    {
+      name = "appletbdrm-reset-resume";
+      patch = ./patches/t2-6.18/5003-appletbdrm-reset-resume.patch;
+    }
+    {
+      name = "acpi-fixed-event-buttons";
+      patch = ./patches/acpi-fixed-event-buttons.patch;
+      structuredExtraConfig.ACPI_TINY_POWER_BUTTON = lib.kernel.no;
+    }
+  ];
 }

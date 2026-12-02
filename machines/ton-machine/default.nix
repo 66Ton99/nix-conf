@@ -6,6 +6,7 @@
     ./hardware-configuration.nix
     ./configuration.nix
     ./kind-ofs-runtime.nix
+    ./ofs-local-https.nix
     ./enterprise-apps.nix
     ./jetbrains-toolbox.nix
     ./shared-certificates.nix

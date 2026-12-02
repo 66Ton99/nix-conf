@@ -1,0 +1,68 @@
+diff --git a/drivers/gpu/drm/tiny/appletbdrm.c b/drivers/gpu/drm/tiny/appletbdrm.c
+--- a/drivers/gpu/drm/tiny/appletbdrm.c
++++ b/drivers/gpu/drm/tiny/appletbdrm.c
+@@ -500,11 +500,17 @@
++static void appletbdrm_primary_plane_destroy_state(struct drm_plane *plane,
++							   struct drm_plane_state *state);
++
+ static void appletbdrm_primary_plane_reset(struct drm_plane *plane)
+ {
+ 	struct appletbdrm_plane_state *appletbdrm_state;
+ 
+-	WARN_ON(plane->state);
++	if (plane->state) {
++		appletbdrm_primary_plane_destroy_state(plane, plane->state);
++		plane->state = NULL;
++	}
+ 
+ 	appletbdrm_state = kzalloc(sizeof(*appletbdrm_state), GFP_KERNEL);
+ 	if (!appletbdrm_state)
+ 		return;
+ 	__drm_gem_reset_shadow_plane(plane, &appletbdrm_state->base);
+ }
+ 
+@@ -824,7 +830,30 @@
+ static int appletbdrm_resume(struct usb_interface *intf)
+ {
+ 	struct appletbdrm_device *adev = usb_get_intfdata(intf);
+ 	return drm_mode_config_helper_resume(&adev->drm);
+ }
+ 
++static int appletbdrm_reset_resume(struct usb_interface *intf)
++{
++	struct appletbdrm_device *adev = usb_get_intfdata(intf);
++	struct drm_device *drm = &adev->drm;
++	int ret, resume_ret;
++
++	/* A reset restores the device's initial state; repeat the probe handshake. */
++	ret = appletbdrm_get_information(adev);
++	if (ret) {
++		drm_err(drm, "Failed to get display information\n");
++		goto resume;
++	}
++
++	ret = appletbdrm_signal_readiness(adev);
++	if (ret)
++		drm_err(drm, "Failed to signal readiness\n");
++
++resume:
++	/* Release the saved state even when the handshake failed. */
++	resume_ret = drm_mode_config_helper_resume(drm);
++
++	return ret ? ret : resume_ret;
++}
++
+ static const struct usb_device_id appletbdrm_usb_id_table[] = {
+ 	{ USB_DEVICE_INTERFACE_CLASS(0x05ac, 0x8302, USB_CLASS_AUDIO_VIDEO) },
+@@ -847,10 +876,11 @@
+ static struct usb_driver appletbdrm_usb_driver = {
+ 	.name = "appletbdrm",
+ 	.probe = appletbdrm_probe,
+ 	.disconnect = appletbdrm_disconnect,
+ 	.shutdown = appletbdrm_shutdown,
+ 	.suspend = appletbdrm_suspend,
+ 	.resume = appletbdrm_resume,
++	.reset_resume = appletbdrm_reset_resume,
+ 	.id_table = appletbdrm_usb_id_table,
+ };
+ module_usb_driver(appletbdrm_usb_driver);

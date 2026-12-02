@@ -117,6 +117,13 @@
         };
         opencode-bin = unstableBase.callPackage ./pkgs/opencode-bin.nix { };
       in rec {
+        # OCI CLI 3.82.0 imports urllib3 from its Object Storage transfer
+        # manager but omits it from the package's declared dependencies.
+        # Keep it in the CLI's Python environment so service commands load.
+        oci-cli = prev.oci-cli.overridePythonAttrs (old: {
+          dependencies = (old.dependencies or [ ]) ++ [ prev.python3Packages.urllib3 ];
+        });
+
         # Want the latest version of these
         claude-code = unstableInput.legacyPackages.${hostSystem}.claude-code;
         nushell = unstableInput.legacyPackages.${hostSystem}.nushell;

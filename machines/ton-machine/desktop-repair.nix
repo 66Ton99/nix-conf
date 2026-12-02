@@ -71,7 +71,8 @@ in {
       "org/guake/general" = {
         default-shell = "${pkgs.zsh}/bin/zsh";
         use-login-shell = true;
-        restore-tabs-startup = false;
+        restore-tabs-startup = true;
+        save-tabs-when-changed = true;
         quick-open-enable = true;
       };
       "org/guake/keybindings/global".show-hide = "F1";
@@ -80,6 +81,8 @@ in {
       "/org/gnome/desktop/peripherals/touchpad/disable-while-typing"
       "/org/gnome/desktop/peripherals/touchpad/tap-to-click"
       "/org/guake/general/quick-open-enable"
+      "/org/guake/general/restore-tabs-startup"
+      "/org/guake/general/save-tabs-when-changed"
     ];
   } ];
   environment.systemPackages = [ pkgs.gnome-console ];

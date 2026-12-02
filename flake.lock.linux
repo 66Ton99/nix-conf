@@ -186,8 +186,8 @@
         ]
       },
       "locked": {
-        "lastModified": 1794836211,
-        "narHash": "sha256-Ph6DICP1ExETLnygYJguh+Su5VPqO4tp831IjW5pg9s=",
+        "lastModified": 1795438685,
+        "narHash": "sha256-odgyiTq+PK4jYS6aCEjoTmwQ8Tvx3iLGWPgtX/pDSrA=",
         "path": "/mnt/src/nixos-hardware",
         "type": "path"
       },

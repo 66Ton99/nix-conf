@@ -4,6 +4,33 @@ let
   # pinned unstable package so validation never needs to open input devices.
   xremap = pkgs.unstable.xremap;
   extension = pkgs.gnomeExtensions.xremap;
+  dashToDock = pkgs.gnomeExtensions.dash-to-dock.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      cat >> "$out/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/stylesheet.css" <<'EOF'
+
+      /* Remove GNOME's inner icon padding to keep the dock compact. */
+      #dashtodockContainer.bottom #dash .dash-item-container {
+        margin: 0px;
+      }
+
+      #dashtodockContainer.bottom #dash .dash-item-container .app-well-app,
+      #dashtodockContainer.bottom #dash .dash-item-container .show-apps,
+      #dashtodockContainer.bottom #dash .dash-item-container .overview-tile {
+        padding-left: 0px;
+        padding-right: 0px;
+      }
+
+      #dashtodockContainer.bottom #dash .dash-item-container .overview-icon {
+        padding: 0px;
+      }
+
+      #dashtodockContainer.bottom #dash .dash-separator {
+        margin-left: 1px;
+        margin-right: 1px;
+      }
+      EOF
+    '';
+  });
   macosOsd = pkgs.stdenvNoCC.mkDerivation {
     pname = "ton-macos-osd";
     version = "1.0.0";
@@ -159,6 +186,7 @@ let
       minimize = [ "<Super>m" "<Super>h" ];
     };
     "org/gnome/desktop/wm/preferences".mouse-button-modifier = "<Alt>";
+    "org/gnome/desktop/wm/preferences".button-layout = "close,minimize,maximize:";
     "org/gnome/shell/keybindings" = {
       toggle-overview = [ "<Super>space" ];
       toggle-message-tray = emptyShortcuts;
@@ -185,8 +213,24 @@ let
       idle-dim = false;
     };
     "org/gnome/shell" = {
-      enabled-extensions = [ extension.extensionUuid "macos-osd@ton" ];
+      enabled-extensions = [ extension.extensionUuid dashToDock.extensionUuid "macos-osd@ton" ];
       disable-user-extensions = false;
+    };
+    "org/gnome/shell/extensions/dash-to-dock" = {
+      dock-position = "BOTTOM";
+      dock-fixed = true;
+      extend-height = false;
+      autohide = false;
+      intellihide = false;
+      autohide-in-fullscreen = true;
+      dash-max-icon-size = lib.gvariant.mkInt32 48;
+      apply-custom-theme = false;
+      custom-theme-shrink = true;
+      show-apps-at-top = false;
+      show-trash = true;
+      show-mounts = false;
+      running-indicator-style = "DOT";
+      click-action = "focus-or-previews";
     };
   };
 in {
@@ -250,7 +294,7 @@ in {
     AttrKeyboardIntegration=internal
   '';
 
-  environment.systemPackages = [ xremap extension macosOsd ];
+  environment.systemPackages = [ xremap extension dashToDock macosOsd ];
   hardware.uinput.enable = true;
   programs.ydotool.enable = true;
   users.users.ton.extraGroups = [ "input" "uinput" ];

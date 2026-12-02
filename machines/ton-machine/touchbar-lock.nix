@@ -17,6 +17,19 @@ in {
     '';
   });
 
+  # The T2 USB device units disappear during suspend, which stops tiny-dfr
+  # through its BindsTo dependencies. Keep it upheld by those units so systemd
+  # starts it again when they reappear on resume.
+  systemd.services.tiny-dfr = {
+    wantedBy = [ "multi-user.target" ];
+    upheldBy = [
+      "dev-tiny_dfr_display.device"
+      "dev-tiny_dfr_backlight.device"
+      "dev-tiny_dfr_display_backlight.device"
+    ];
+    restartTriggers = [ "touchbar-device-resume-v2" ];
+  };
+
   systemd.services.touchbar-lock = {
     description = "Synchronize Touch Bar with the graphical session lock";
     wantedBy = [ "multi-user.target" ];
