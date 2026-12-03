@@ -48,10 +48,11 @@ in
     minicom
     inetutils
     ack
-    gedit
     screen
     bind
-  ] ++ dockerCliPackages;
+  ] ++ dockerCliPackages
+    # gedit is Linux-only in nixpkgs (libgedit-amtk does not build on Darwin).
+    ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ gedit ];
   
   
 }

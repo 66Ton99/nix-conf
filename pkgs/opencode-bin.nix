@@ -5,11 +5,14 @@
 }:
 
 let
-  version = "1.17.9";
+  # Keep in step with /Applications/OpenCode.app: both share
+  # ~/.local/share/opencode/opencode.db, and an older CLI breaks on the
+  # newer app's schema (FOREIGN KEY errors on session_message).
+  version = "2.4.4";
   sources = {
     aarch64-darwin = {
       url = "https://github.com/anomalyco/opencode/releases/download/v${version}/opencode-darwin-arm64.zip";
-      hash = "sha256-eqnTUs1WEgrQaO+dVuF6xYv6VfPd2/XXHufrjiJnhas=";
+      hash = "sha256-I4tqdx6iakdd3jGy2INguPDg5BLWHf2b2JTpO+DS5Ig=";
     };
   };
   source = sources.${stdenv.hostPlatform.system} or (throw "opencode-bin is not packaged for ${stdenv.hostPlatform.system}");

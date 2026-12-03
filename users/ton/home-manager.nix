@@ -108,6 +108,11 @@ in {
 #  } else {});
 
   xdg.configFile."codex/codex-zsh".source = inputs.codex-zsh;
+  # OpenCode: list LM Studio models dynamically under the `lmstudio` provider.
+  xdg.configFile."opencode/plugins/lmstudio.ts" = {
+    source = ./opencode/lmstudio.ts;
+    force = true;
+  };
   home.file.".gitignore".text = lib.concatStringsSep "\n" (gitIgnores ++ [ "" ]);
 
   #---------------------------------------------------------------------
