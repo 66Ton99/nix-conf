@@ -18,6 +18,7 @@ let
       #dashtodockContainer.bottom #dash .dash-item-container .overview-tile {
         padding-left: 0px;
         padding-right: 0px;
+        padding-top: 0px;
       }
 
       #dashtodockContainer.bottom #dash .dash-item-container .overview-icon {
@@ -223,7 +224,7 @@ let
       autohide = false;
       intellihide = false;
       autohide-in-fullscreen = true;
-      dash-max-icon-size = lib.gvariant.mkInt32 48;
+      dash-max-icon-size = lib.gvariant.mkInt32 43;
       apply-custom-theme = false;
       custom-theme-shrink = true;
       show-apps-at-top = false;
