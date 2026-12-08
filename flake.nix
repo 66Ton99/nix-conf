@@ -115,7 +115,6 @@
         openclaw-bin = unstableBase.callPackage ./pkgs/openclaw-bin.nix {
           openclawSrc = inputs.openclaw-npm;
         };
-        opencode-bin = unstableBase.callPackage ./pkgs/opencode-bin.nix { };
       in rec {
         # OCI CLI 3.82.0 imports urllib3 from its Object Storage transfer
         # manager but omits it from the package's declared dependencies.
@@ -130,10 +129,6 @@
 
         unstable = unstableBase // {
           openclaw = openclaw-bin;
-          opencode =
-            if prev.stdenv.hostPlatform.isDarwin
-            then opencode-bin
-            else unstableBase.opencode;
         };
 
         ton = import inputs.ton {
