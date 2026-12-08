@@ -108,9 +108,23 @@ in {
 #  } else {});
 
   xdg.configFile."codex/codex-zsh".source = inputs.codex-zsh;
-  # OpenCode: list LM Studio models dynamically under the `lmstudio` provider.
-  xdg.configFile."opencode/plugins/lmstudio.ts" = {
-    source = ./opencode/lmstudio.ts;
+  # OpenCode -> LM Studio proxy on 127.0.0.1:1236. LM Studio rejects tool
+  # schemas without "properties" (the desktop app's browser_tabs_list), which
+  # breaks every request that carries the app's tools. The proxy adds
+  # "properties": {} and forwards the rest. opencode.jsonc points
+  # provider.lmstudio.options.baseURL at http://127.0.0.1:1236/v1.
+  launchd.agents.lmstudio-proxy = lib.mkIf isDarwin {
+    enable = true;
+    config = {
+      ProgramArguments = [ "${pkgs.python3}/bin/python3" "-I" "${./opencode/lmstudio-proxy.py}" ];
+      RunAtLoad = true;
+      KeepAlive = true;
+      StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/lmstudio-proxy.log";
+    };
+  };
+  # OpenCode: "lite" agent for local models (short prompt, few tools). Pick it in the agent list.
+  xdg.configFile."opencode/agent/lite.md" = {
+    source = ./opencode/agent/lite.md;
     force = true;
   };
   home.file.".gitignore".text = lib.concatStringsSep "\n" (gitIgnores ++ [ "" ]);
