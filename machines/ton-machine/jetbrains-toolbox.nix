@@ -12,6 +12,7 @@ let
     gdk-pixbuf
     glib
     gtk3
+    icu
     libglvnd
     libx11
     libxcomposite
@@ -25,6 +26,7 @@ let
     libxrandr
     libxrender
     libxtst
+    openssl
     pango
   ];
   vendorLibraryDirectories = [

@@ -50,6 +50,7 @@ in {
         "org.gnome.TextEditor.desktop"
         "org.gnome.Nautilus.desktop"
         "chatgpt.desktop"
+        "ai.opencode.desktop.desktop"
         "antigravity-hub.desktop"
         "intellij-idea.desktop"
         "sqldeveloper.desktop"
