@@ -97,6 +97,9 @@ roles; Command is the existing Super key on the Apple keyboard.
 | Command+Backspace | Delete to start of line |
 | Command+M / Command+H | Minimize current window |
 | Control+Command+Q | Lock screen |
+| Shift+Command+3 | Save a full-screen screenshot |
+| Shift+Command+4 | Open GNOME's screenshot selector for screen, window, or area capture |
+| Shift+Command+5 | Open GNOME's screen-recording controls |
 | Power button (short press) | Lock screen; when already locked, wake the display |
 
 `touchbar-lock.nix` follows logind's active local session lock state. A small

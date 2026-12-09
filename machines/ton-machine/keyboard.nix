@@ -58,6 +58,9 @@ let
   # combinations keep their own meaning (in particular Ctrl+Command+Q).
   withShift = bindings: bindings // lib.mapAttrs'
     (key: value: lib.nameValuePair "Shift-${key}" "Shift-${value}") bindings;
+  withShiftExcept = excluded: bindings: bindings // lib.mapAttrs'
+    (key: value: lib.nameValuePair "Shift-${key}" "Shift-${value}")
+    (lib.filterAttrs (key: _: !(builtins.elem key excluded)) bindings);
   commandKeys = [
     "a" "b" "c" "d" "e" "f" "g" "i" "j" "k" "l" "n" "o" "p"
     "q" "r" "s" "t" "u" "v" "w" "x" "y" "z"
@@ -112,8 +115,11 @@ let
         name = "macOS application shortcuts";
         application.not = terminals ++ ideaApplications;
         exact_match = true;
-        remap = withShift (lib.listToAttrs (map
-          (key: lib.nameValuePair "Super-${key}" "Ctrl-${key}") commandKeys));
+        # Keep the screenshot shortcuts as Super+Shift+digit so GNOME Shell
+        # can receive its native screenshot and recording bindings.
+        remap = withShiftExcept [ "Super-3" "Super-4" "Super-5" ]
+          (lib.listToAttrs (map
+            (key: lib.nameValuePair "Super-${key}" "Ctrl-${key}") commandKeys));
       }
       {
         name = "macOS text navigation and deletion";
@@ -191,6 +197,11 @@ let
     "org/gnome/shell/keybindings" = {
       toggle-overview = [ "<Super>space" ];
       toggle-message-tray = emptyShortcuts;
+      # Match the familiar macOS screenshot shortcuts while retaining GNOME's
+      # native screenshot selector and screen-recording controls.
+      screenshot = [ "<Super><Shift>3" "<Shift>Print" ];
+      show-screenshot-ui = [ "<Super><Shift>4" "Print" ];
+      show-screen-recording-ui = [ "<Super><Shift>5" "<Ctrl><Shift><Alt>r" ];
     };
     "org/gnome/mutter".overlay-key = "";
     "org/guake/keybindings/local" = {
