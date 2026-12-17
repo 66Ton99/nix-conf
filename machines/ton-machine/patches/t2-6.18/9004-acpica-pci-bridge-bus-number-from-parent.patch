@@ -1,0 +1,25 @@
+diff --git a/drivers/acpi/acpica/hwpci.c b/drivers/acpi/acpica/hwpci.c
+--- a/drivers/acpi/acpica/hwpci.c
++++ b/drivers/acpi/acpica/hwpci.c
+@@ -14,6 +14,5 @@
+ /* PCI configuration space values */
+ #define PCI_CFG_HEADER_TYPE_REG             0x0E
+-#define PCI_CFG_PRIMARY_BUS_NUMBER_REG      0x18
+ #define PCI_CFG_SECONDARY_BUS_NUMBER_REG    0x19
+ /* PCI header values */
+ #define PCI_HEADER_TYPE_MASK                0x7F
+@@ -361,11 +360,3 @@
+-	/* Bridge: Get the Primary bus_number */
+-
+-	status = acpi_os_read_pci_configuration(pci_id,
+-						PCI_CFG_PRIMARY_BUS_NUMBER_REG,
+-						&pci_value, 8);
+-	if (ACPI_FAILURE(status)) {
+-		return (status);
+-	}
+-
+-	*is_bridge = TRUE;
+-	pci_id->bus = (u16)pci_value;
++	/* Keep the bus number inherited from the parent bridge. */
++
++	*is_bridge = TRUE;

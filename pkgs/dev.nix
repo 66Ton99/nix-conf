@@ -1,7 +1,11 @@
 { lib, pkgs, inputs, ... }:
 let
-  codexPkg = pkgs.unstable.codex;
   hostSystem = pkgs.stdenv.hostPlatform.system;
+  codexPkg =
+    if hostSystem == "x86_64-linux" then
+      pkgs.callPackage ./codex-cli.nix { }
+    else
+      pkgs.unstable.codex;
 
   antigravityAppRelease = {
     version = "2.34.0";

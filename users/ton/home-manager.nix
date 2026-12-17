@@ -6,6 +6,28 @@ let
 #  sources = import ../../nix/sources.nix;
   isDarwin = pkgs.stdenv.isDarwin;
   isLinux = pkgs.stdenv.isLinux;
+  codexDesktopPkg = if isLinux then pkgs.callPackage ../../pkgs/codex-desktop.nix { } else null;
+  codexDesktopVersion = if isLinux then codexDesktopPkg.version else "unsupported";
+  codexDesktopResources = if isLinux then "${codexDesktopPkg}/lib/chatgpt/resources" else "/nonexistent";
+  codexBrowserNativeHostInstaller = pkgs.writeShellScript "codex-browser-native-host-installer" ''
+    plugin_root="$HOME/.codex/plugins/cache/openai-bundled/chrome/latest"
+    test -f "$plugin_root/scripts/installManifest.mjs" || exit 0
+    test -x "$plugin_root/extension-host/linux/x64/extension-host" || exit 0
+
+    export XDG_CONFIG_HOME=${config.xdg.configHome}
+    export CODEX_CHROME_PLUGIN_ROOT="$plugin_root"
+    ${codexDesktopResources}/cua_node/bin/node --input-type=module -e '
+      const { install } = await import(
+        "file://" + process.env.CODEX_CHROME_PLUGIN_ROOT + "/scripts/installManifest.mjs"
+      );
+      const result = await install({ appServerRuntimePaths: {
+        codexCliPath: "${codexDesktopResources}/codex",
+        nodePath: "${codexDesktopResources}/cua_node/bin/node",
+        nodeReplPath: "${codexDesktopResources}/cua_node/bin/node_repl"
+      }});
+      console.log(JSON.stringify(result));
+    '
+  '';
   codexZshCompletion = pkgs.runCommand "codex-zsh-completion" {
     nativeBuildInputs = [ codexPkg ];
   } ''
@@ -108,6 +130,20 @@ in {
 #  } else {});
 
   xdg.configFile."codex/codex-zsh".source = inputs.codex-zsh;
+  # The desktop app can update before the cached browser plugin. Keep the
+  # runtime service path expected by the app pointed at its matching module.
+  home.file.".codex/plugins/cache/openai-bundled/browser/${codexDesktopVersion}/scripts/browser-service.mjs" = lib.mkIf isLinux {
+    source = "${codexDesktopResources}/cua_node/lib/node_modules/@oai/browser-desktop/scripts/browser-service.mjs";
+  };
+
+  # Install the native host manifest in this host's isolated Chrome profile
+  # and write its runtime config through the bundled installer.
+  home.activation.codexChromeNativeHost = lib.mkIf isLinux (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${codexBrowserNativeHostInstaller}
+    ''
+  );
+
   # OpenCode -> LM Studio proxy on 127.0.0.1:1236. LM Studio rejects tool
   # schemas without "properties" (the desktop app's browser_tabs_list), which
   # breaks every request that carries the app's tools. The proxy adds

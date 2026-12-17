@@ -10,6 +10,7 @@ in
   system.nixos.revision = "1f607aa79b6356ed45d3cd3c8079c196e79efa2c";
   networking.hostName = "ton-machine";
   networking.networkmanager.enable = true;
+  services.openssh.enable = true;
   time.timeZone = "Europe/Kyiv";
   i18n.defaultLocale = "en_US.UTF-8";
   i18n.supportedLocales = [ "en_US.UTF-8/UTF-8" "uk_UA.UTF-8/UTF-8" ];
@@ -184,7 +185,9 @@ in
     # Runtime file outside this flake: the hash is never copied into /nix/store.
     hashedPasswordFile = "/etc/nixos-secrets/ton-password-hash";
     hashedPassword = null;
-    openssh.authorizedKeys.keys = [ ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPvNrWQdit5m2dQFTdbA82/S7Ydhq5aUvUzHRN6EEofU ton@ton-machine"
+    ];
   };
 
   # Per-user paths are configured in desktop-repair.nix; GDM keeps its own environment.
@@ -217,6 +220,17 @@ in
     AllowHybridSleep = false;
     AllowSuspendThenHibernate = false;
   };
+
+  # NixOS otherwise starts and stops sleep-actions.service on every suspend,
+  # even when all three hook scripts are empty. The last wake log showed its
+  # stop job sitting across the same 9-second window as fprintd and Touch Bar
+  # device activation. Keep the unit only when a module actually defines a
+  # power-down or resume hook.
+  systemd.services.sleep-actions.enable = lib.mkIf (
+    config.powerManagement.powerDownCommands == ""
+    && config.powerManagement.resumeCommands == ""
+    && config.powerManagement.powerUpCommands == ""
+  ) false;
 
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];

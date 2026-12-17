@@ -47,8 +47,8 @@
       flake = false;
     };
 
-    # Shell integration asset for the pinned Codex package. Keep this as an
-    # input so the source hash lives in flake.lock instead of home-manager.nix.
+    # Keep Codex's standalone zsh integration asset pinned separately; recent
+    # releases no longer publish it, while completions come from codexPkg.
     codex-zsh = {
       url = "https://github.com/openai/codex/releases/download/rust-v0.121.0/codex-zsh";
       flake = false;

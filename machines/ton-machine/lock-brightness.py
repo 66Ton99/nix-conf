@@ -81,6 +81,29 @@ else:
     print("Watching GNOME screen lock state", flush=True)
     pending = 0
 
+    def after_resume(preparing):
+        if preparing or not state.exists():
+            return
+
+        attempts = 0
+
+        def restore_if_dark():
+            nonlocal attempts
+            attempts += 1
+            if not state.exists() or attempts > 8:
+                return GLib.SOURCE_REMOVE
+            try:
+                current = int(panel.read_text())
+            except (OSError, ValueError):
+                current = 0
+            if current > 0:
+                print(f"Panel brightness after resume: {current}; no restore needed", flush=True)
+                return GLib.SOURCE_REMOVE
+            restore()
+            return GLib.SOURCE_CONTINUE if state.exists() else GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(250, restore_if_dark)
+
     def changed(active):
         global pending
         if pending:
@@ -102,4 +125,8 @@ else:
     bus.add_signal_receiver(changed, signal_name="ActiveChanged",
                             dbus_interface="org.gnome.ScreenSaver",
                             bus_name="org.gnome.ScreenSaver")
+    dbus.SystemBus().add_signal_receiver(
+        after_resume, signal_name="PrepareForSleep",
+        dbus_interface="org.freedesktop.login1.Manager",
+        bus_name="org.freedesktop.login1")
     GLib.MainLoop().run()

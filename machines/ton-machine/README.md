@@ -10,7 +10,8 @@ pinned `nixpkgs-ton-machine` input. `machines/ton-machine.nix` imports this
 directory and `pkgs/dev.nix`. The builder also loads shared overlays,
 `users/default.nix`, `users/ton/nixos.nix`, and `users/ton/home-manager.nix`.
 The host overrides the legacy VM authentication defaults with its runtime
-password-hash file and an empty declared SSH authorized-key list.
+password-hash file, enables OpenSSH, and authorizes ton's `~/.ssh/local.pub`
+key for SSH login.
 
 From `~/nix` on this machine:
 
@@ -26,6 +27,10 @@ pre-migration fallback. The lock wrapper selects `flake.lock.linux`.
 To update this machine's packages separately, run
 `make flake/update nixpkgs-ton-machine nixos-hardware LOCK_PLATFORM=linux`;
 change the pinned URLs in `flake.nix` when intentionally upgrading them.
+
+The systemd initrd sets the Apple keyboard backlight to its minimum nonzero
+brightness before the root LUKS passphrase prompt. After mounting the root
+filesystem, `systemd-backlight` restores the saved brightness.
 
 ## Rootless Podman and kind
 

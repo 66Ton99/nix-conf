@@ -1,0 +1,31 @@
+From: Andre Eikmeyer <dev@deq.rocks>
+Subject: [PATCH v2] x86/cache: Restore AP cache state while bringing CPUs online on resume
+
+Intel Mac firmware can leave secondary CPUs with unusable MTRR state after
+S3. Delaying cache initialization until all APs are online makes their bring-up
+run uncached. Use the normal CPU-hotplug path during resume so each AP restores
+its MTRR/PAT state as it comes online. This patch is scoped to ton-machine's
+MacBookPro16,1 kernel.
+
+The upstream patch reports that this reduces AP bring-up from minutes to
+milliseconds on tested T2 Macs. It is still under upstream review.
+
+--- a/arch/x86/kernel/smpboot.c
++++ b/arch/x86/kernel/smpboot.c
+@@ -1078,16 +1078,6 @@ void __init native_smp_prepare_cpus(unsigned int max_cpus)
+ 	snp_set_wakeup_secondary_cpu();
+ }
+ 
+-void arch_thaw_secondary_cpus_begin(void)
+-{
+-	set_cache_aps_delayed_init(true);
+-}
+-
+-void arch_thaw_secondary_cpus_end(void)
+-{
+-	cache_aps_init();
+-}
+-
+ /*
+  * Early setup to make printk work.
+  */

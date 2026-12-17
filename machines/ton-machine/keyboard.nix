@@ -53,7 +53,11 @@ let
     "/(?i)^(org\\.gnome\\.(Console|Terminal)|gnome-terminal(-server)?|kgx|kitty|Alacritty|com\\.mitchellh\\.ghostty|ghostty|konsole|org\\.kde\\.konsole|wezterm|org\\.wezfurlong\\.wezterm|foot|xterm)(\\..*)?$/"
   ];
   # IDEA's custom macOS-like keymap uses Super/Meta directly, not translated Ctrl.
-  ideaApplications = [ "/(?i)^jetbrains-idea$/" ];
+  # GNOME/xremap can expose the WM class with a leading dot or the launcher name.
+  ideaApplications = [
+    "/(?i)^\\.?jetbrains-idea(-.*)?$/"
+    "/(?i)^\\.?intellij-idea(-.*)?$/"
+  ];
   # Declare Shift variants explicitly so Ctrl+Command and Option+Command
   # combinations keep their own meaning (in particular Ctrl+Command+Q).
   withShift = bindings: bindings // lib.mapAttrs'

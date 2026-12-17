@@ -12,7 +12,7 @@ in
   boot.initrd.systemd.enable = true;
   boot.initrd.services.lvm.enable = true;
   boot.kernelModules = [ "kvm-intel" ];
-  boot.kernelParams = [ "mem_sleep_default=deep" "pcie_ports=auto" ];
+  boot.kernelParams = [ "mem_sleep_default=deep" "pcie_ports=auto" "pm_debug_messages=1" "video=eDP-2:d" ];
 
   boot.initrd.luks.devices = {
     crypt-nixos = {
@@ -31,17 +31,48 @@ in
 
   # Finish the first unlock before the other devices query the password cache.
   # Drop-ins preserve the services created by systemd-cryptsetup-generator.
-  boot.initrd.systemd.services = lib.listToAttrs (map (name:
-    lib.nameValuePair (cryptUnit name) {
-      overrideStrategy = "asDropin";
-      requires = lib.optional (name != "crypt-nixos") rootUnlock;
-      after = lib.optional (name != "crypt-nixos") rootUnlock;
-      serviceConfig.KeyringMode = "shared";
+  boot.initrd.systemd.services = lib.mkMerge [
+    {
+      keyboard-backlight-for-unlock = {
+        description = "Illuminate the Apple keyboard for LUKS unlock";
+        after = [ "systemd-modules-load.service" "systemd-udev-trigger.service" ];
+        before = [ "cryptsetup.target" ];
+        path = [ pkgs.coreutils ];
+        script = ''
+          brightness=/sys/class/leds/:white:kbd_backlight/brightness
+          attempt=0
+          while [ "$attempt" -lt 50 ]; do
+            if [ -w "$brightness" ]; then
+              printf '%s\n' 1 > "$brightness" || true
+              exit 0
+            fi
+            attempt=$((attempt + 1))
+            sleep 0.1
+          done
+
+          # Some machines may not expose the Apple HID backlight in initrd.
+          exit 0
+        '';
+        serviceConfig.Type = "oneshot";
+        unitConfig.DefaultDependencies = false;
+      };
     }
-  ) [ "crypt-nixos" "crypt-linux" "crypt-data" ]);
+    (lib.listToAttrs (map (name:
+      lib.nameValuePair (cryptUnit name) {
+        overrideStrategy = "asDropin";
+        requires =
+          lib.optional (name == "crypt-nixos") "keyboard-backlight-for-unlock.service"
+          ++ lib.optional (name != "crypt-nixos") rootUnlock;
+        after =
+          lib.optional (name == "crypt-nixos") "keyboard-backlight-for-unlock.service"
+          ++ lib.optional (name != "crypt-nixos") rootUnlock;
+        serviceConfig.KeyringMode = "shared";
+      }
+    ) [ "crypt-nixos" "crypt-linux" "crypt-data" ]))
+  ];
 
   fileSystems."/" = {
-    device = "/dev/disk/by-uuid/f7925fa9-f2ae-406d-97a5-189993428631";
+    device = "/dev/mapper/crypt-nixos";
     fsType = "ext4";
   };
   fileSystems."/boot" = {

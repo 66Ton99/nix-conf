@@ -1,7 +1,7 @@
 { pkgs, ... }:
 {
   networking.extraHosts = ''
-    127.0.0.1 login-portal.ofsc.team web.ofsc.team frontend.ofsc.team api.ofsc.team
+    127.0.0.1 login-portal.ofsc.team web.ofsc.team frontend.ofsc.team api.ofsc.team fusion.ofsc.team
   '';
 
   systemd.sockets.ofs-kind-https = {

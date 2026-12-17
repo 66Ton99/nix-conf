@@ -7,6 +7,10 @@ let
     alsa-lib
     atk
     cairo
+    # Dependencies of JCEF's out-of-process Chromium renderer (cef_server).
+    cups
+    dbus
+    expat
     fontconfig
     freetype
     gdk-pixbuf
@@ -14,6 +18,9 @@ let
     gtk3
     icu
     libglvnd
+    mesa
+    nspr
+    nss
     libx11
     libxcomposite
     libxcursor
@@ -28,6 +35,7 @@ let
     libxtst
     openssl
     pango
+    systemd
   ];
   vendorLibraryDirectories = [
     "/home/ton/bin/ToolBox/jre/lib"

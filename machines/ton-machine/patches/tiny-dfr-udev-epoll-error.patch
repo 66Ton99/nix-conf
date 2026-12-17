@@ -1,0 +1,14 @@
+diff --git a/src/main.rs b/src/main.rs
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -828,7 +828,7 @@ fn real_main(drm: &mut DrmBackend) {
+     epoll
+         .add(cfg_mgr.fd(), EpollEvent::new(EpollFlags::EPOLLIN, 2))
+         .unwrap();
+-    epoll
+-        .add(&udev_monitor, EpollEvent::new(EpollFlags::EPOLLIN, 3))
+-        .unwrap();
++    if let Err(error) = epoll.add(&udev_monitor, EpollEvent::new(EpollFlags::EPOLLIN, 3)) {
++        eprintln!("failed to monitor power supply changes: {error}");
++    }
+     uinput.set_evbit(EventKind::Key).unwrap();

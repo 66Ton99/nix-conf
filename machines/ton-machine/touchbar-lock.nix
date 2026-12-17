@@ -4,6 +4,7 @@ let
 in {
   # Let tiny-dfr remain the sole writer of Touch Bar brightness.
   hardware.apple.touchBar.package = pkgs.tiny-dfr.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [ ./patches/tiny-dfr-udev-epoll-error.patch ];
     postPatch = (old.postPatch or "") + ''
       substituteInPlace src/backlight.rs \
         --replace-fail 'if self.lid_state == SwitchState::On {' \
