@@ -10,6 +10,26 @@ in
   system.nixos.revision = "1f607aa79b6356ed45d3cd3c8079c196e79efa2c";
   networking.hostName = "ton-machine";
   networking.networkmanager.enable = true;
+  # Keep the private T2 CDC-NCM link up with IPv6 link-local for Touch ID.
+  # It has no IPv4, DNS, or default route, so it cannot replace VPN networking.
+  networking.networkmanager.ensureProfiles.profiles.t2-touchid = {
+    connection = {
+      id = "Apple T2 Touch ID";
+      type = "ethernet";
+      autoconnect = true;
+      autoconnect-priority = 100;
+    };
+    "802-3-ethernet" = {
+      mac-address = "AC:DE:48:00:11:22";
+    };
+    ipv4.method = "disabled";
+    ipv6 = {
+      method = "link-local";
+      addr-gen-mode = "eui64";
+      never-default = true;
+      ignore-auto-dns = true;
+    };
+  };
   services.openssh.enable = true;
   time.timeZone = "Europe/Kyiv";
   i18n.defaultLocale = "en_US.UTF-8";
