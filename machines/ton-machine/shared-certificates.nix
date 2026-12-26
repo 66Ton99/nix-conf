@@ -60,17 +60,17 @@ in {
     "pki/tls/certs/ca-bundle.crt".enable = lib.mkForce false;
   };
   environment.variables = {
-    SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+    SSL_CERT_FILE = "/etc/ssl/cert.pem";
     SSL_CERT_DIR = "/etc/ssl/certs";
-    NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
-    CURL_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
+    NIX_SSL_CERT_FILE = "/etc/ssl/cert.pem";
+    CURL_CA_BUNDLE = "/etc/ssl/cert.pem";
     JAVAX_NET_SSL_TRUSTSTORE = "/etc/pki/java/cacerts";
   };
-  nix.settings.ssl-cert-file = "/etc/ssl/certs/ca-certificates.crt";
+  nix.settings.ssl-cert-file = "/etc/ssl/cert.pem";
   systemd.services.nix-daemon.environment = {
-    CURL_CA_BUNDLE = lib.mkForce "/etc/ssl/certs/ca-certificates.crt";
-    SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
-    NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+    CURL_CA_BUNDLE = lib.mkForce "/etc/ssl/cert.pem";
+    SSL_CERT_FILE = "/etc/ssl/cert.pem";
+    NIX_SSL_CERT_FILE = "/etc/ssl/cert.pem";
   };
 
   # Chromium reads NSS trust flags separately from the system CA bundle.

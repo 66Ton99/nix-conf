@@ -19,7 +19,7 @@ UNAME := $(shell uname)
 SUDO ?= $(if $(wildcard /run/wrappers/bin/sudo),/run/wrappers/bin/sudo,sudo)
 # Keep rebuild and its subprocesses independent of nix-shell and sudo PATHs.
 NIXOS_REBUILD ?= /run/current-system/sw/bin/nixos-rebuild
-NIXOS_ENV := /run/current-system/sw/bin/env PATH=/run/wrappers/bin:/run/current-system/sw/bin
+NIXOS_ENV := /run/current-system/sw/bin/env PATH=/run/wrappers/bin:/run/current-system/sw/bin NIX_PATH=
 LOCK_PLATFORM ?= $(if $(filter Darwin,$(UNAME)),darwin,linux)
 LOCK_WRAPPER := ./scripts/with-platform-lock.sh $(LOCK_PLATFORM)
 NIX_EXPERIMENTAL := --extra-experimental-features "nix-command flakes"
@@ -47,7 +47,7 @@ build:
 ifeq ($(UNAME), Darwin)
 	$(LOCK_WRAPPER) nix build $(NIX_EXPERIMENTAL) "$(DARWIN_SYSTEM)" --no-write-lock-file
 else
-	$(LOCK_WRAPPER) nix build $(NIX_EXPERIMENTAL) --impure "$(NIXOS_SYSTEM)" --no-write-lock-file
+	$(LOCK_WRAPPER) $(NIXOS_ENV) nix build $(NIX_EXPERIMENTAL) --impure "$(NIXOS_SYSTEM)" --no-write-lock-file
 endif
 
 dry-activate: build

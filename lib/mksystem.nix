@@ -8,6 +8,7 @@ name:
   darwin ? false,
   wsl ? false,
   nixpkgsInput ? nixpkgs,
+  homeManagerInput ? inputs.home-manager,
   specialArgs ? {}
 }:
 
@@ -25,7 +26,7 @@ let
 
   # NixOS vs nix-darwin functionst
   systemFunc = if darwin then inputs.darwin.lib.darwinSystem else nixpkgsInput.lib.nixosSystem;
-  home-manager = if darwin then inputs.home-manager.darwinModules else inputs.home-manager.nixosModules;
+  homeManagerModules = if darwin then homeManagerInput.darwinModules else homeManagerInput.nixosModules;
 in systemFunc rec {
   inherit system specialArgs;
 
@@ -52,7 +53,7 @@ in systemFunc rec {
 
     machineConfig
     userOSConfig
-    home-manager.home-manager
+    homeManagerModules.home-manager
     ({ codexPkg ? pkgs.codex, pkgs, ... }: {
       home-manager.useGlobalPkgs = true;
       home-manager.useUserPackages = true;

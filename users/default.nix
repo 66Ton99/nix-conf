@@ -52,7 +52,7 @@ in
     bind
   ] ++ dockerCliPackages
     # gedit is Linux-only in nixpkgs (libgedit-amtk does not build on Darwin).
-    ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ gedit ];
+    ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ gedit ];
   
   
 }

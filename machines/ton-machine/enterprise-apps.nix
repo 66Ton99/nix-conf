@@ -16,7 +16,7 @@ let
     NIX_LD = pkgs.stdenv.cc.bintools.dynamicLinker;
     NIX_LD_LIBRARY_PATH = lib.concatStringsSep ":"
       (vendorDirectories ++ [ (lib.makeLibraryPath libraries) ]);
-    SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+    SSL_CERT_FILE = "/etc/ssl/cert.pem";
     SSL_CERT_DIR = "/etc/ssl/certs";
   };
   mydesktopEnvironment = makeRuntime coreLibraries [ ];
@@ -33,7 +33,8 @@ let
   sharedCisco = "/home/.shared-system/cisco";
   ciscoMounts = [
     { name = "vpn"; where = "/opt/cisco/secureclient/vpn"; }
-    { name = "local-policy.xml"; where = "/opt/cisco/secureclient/AnyConnectLocalPolicy.xml"; }
+    # This shared override is optional; Cisco's installed policy remains under /opt.
+    { name = "local-policy.xml"; where = "/opt/cisco/secureclient/AnyConnectLocalPolicy.xml"; optional = true; }
     { name = "certificates"; where = "/opt/.cisco/certificates"; }
   ];
   ciscoMountUnits = map (mount: "${utils.escapeSystemdPath mount.where}.mount") ciscoMounts;
@@ -151,7 +152,11 @@ in
     options = "bind";
     wantedBy = [ "local-fs.target" ];
     before = [ "local-fs.target" "vpnagentd.service" ];
-    unitConfig.RequiresMountsFor = "${sharedCisco}/${mount.name}";
+    unitConfig = {
+      RequiresMountsFor = "${sharedCisco}/${mount.name}";
+    } // lib.optionalAttrs (mount.optional or false) {
+      ConditionFileNotEmpty = "${sharedCisco}/${mount.name}";
+    };
   }) ciscoMounts;
 
   systemd.services.vpnagentd = {

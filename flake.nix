@@ -7,8 +7,8 @@
     # it'll impact your entire system.
     nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
 
-    # Preserve the working T2 Linux setup independently of the shared 25.11 pin.
-    nixpkgs-ton-machine.url = "https://releases.nixos.org/nixos/26.05/nixos-26.05.12658.1f607aa79b63/nixexprs.tar.xz";
+    # Use the current stable NixOS release for the T2 Linux machine.
+    nixpkgs-ton-machine.url = "https://releases.nixos.org/nixos/26.11/nixos-26.11.3468.a70507a5bf7d/nixexprs.tar.xz";
     nixos-hardware.url = "path:/mnt/src/nixos-hardware";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs-ton-machine";
 
@@ -60,6 +60,12 @@
       # present in this channel yet.
       url = "github:nix-community/home-manager/release-25.11";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # ton-machine uses NixOS 26.11 and needs the matching Home Manager modules.
+    home-manager-ton-machine = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs-ton-machine";
     };
 
     darwin = {
@@ -170,6 +176,7 @@
       system = "x86_64-linux";
       user = "ton";
       nixpkgsInput = inputs.nixpkgs-ton-machine;
+      homeManagerInput = inputs.home-manager-ton-machine;
       specialArgs.t2Hardware = inputs.nixos-hardware;
     };
     nixosConfigurations.ton-nixos = self.nixosConfigurations.ton-machine;

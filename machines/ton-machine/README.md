@@ -1,9 +1,12 @@
 # ton-machine (MacBookPro16,1 / Apple T2)
 
 This directory owns the NixOS configuration migrated from `/etc/nixos`.
-It keeps the working NixOS 26.05 input, nixos-hardware revision, T2 patches,
-Wi-Fi firmware, disks, boot entries, enterprise services, and shared Oracle
-Linux mounts. Other hosts keep their existing inputs and modules.
+It targets the NixOS 26.11 stable release and keeps the T2 patches, Wi-Fi
+firmware, disk mappings, boot entries, enterprise services, and shared Oracle
+Linux mounts. The local `/mnt/src/nixos-hardware` checkout uses
+`apple-t2-touchid`; `/mnt/src/KaiT2en-Fedora` uses
+`codex/t2-manual-sep-unlock`. Other hosts keep their
+existing inputs and modules.
 
 `flake.nix` creates this host through `lib/mksystem.nix`, using the separately
 pinned `nixpkgs-ton-machine` input. `machines/ton-machine.nix` imports this
@@ -147,12 +150,10 @@ the ACPI power button and send signal 38 (`SIGRTMIN+4`) directly to PID 1,
 bypassing GNOME, logind and xremap. This blacklist requires a reboot after
 `make switch`; the regular `button` module must remain enabled.
 
-The kernel also includes upstream fix `ab06eb920401` to register platform
-devices for fixed-event buttons. Linux 6.18.57 omitted this prerequisite when
-converting the button driver to a platform driver, leaving `LNXPWRBN:00`
-without an input device. The patched kernel disables `ACPI_TINY_POWER_BUTTON`
-and restores fixed-event input through the regular `button` driver. Kernel
-changes require rebooting into the newly built generation.
+Linux 6.18.70 includes upstream fix `ab06eb920401` to register platform
+devices for fixed-event buttons. The kernel configuration disables
+`ACPI_TINY_POWER_BUTTON`, leaving the regular `button` driver in control.
+Kernel changes require rebooting into the newly built generation.
 
 Guake handles Command+C/V natively. xremap recognizes its Nix-wrapped window
 class (`.guake-wrapped`); GNOME reserves Command+Left/Right for window tiling,

@@ -9,22 +9,25 @@ in
   boot.initrd.availableKernelModules = [
     "xhci_pci" "nvme" "usbhid" "usb_storage" "sd_mod" "thunderbolt"
   ];
-  boot.initrd.systemd.enable = true;
   boot.initrd.services.lvm.enable = true;
   boot.kernelModules = [ "kvm-intel" ];
   boot.kernelParams = [ "mem_sleep_default=deep" "pcie_ports=auto" "pm_debug_messages=1" "video=eDP-2:d" ];
 
   boot.initrd.luks.devices = {
     crypt-nixos = {
-      device = "/dev/disk/by-uuid/78289650-0fc8-4baa-823b-e61d9541b5c0";
+      device = "/dev/disk/by-uuid/d9daeb08-4fd7-4359-934d-47d559ba9fd7";
       crypttabExtraOpts = [ "password-cache=yes" ];
     };
-    crypt-linux = {
-      device = "/dev/disk/by-uuid/bd730649-0077-4069-a67c-c66403b3e354";
+    crypt-home = {
+      device = "/dev/disk/by-uuid/232af13d-35f0-4770-b8d3-6c114fe788a0";
       crypttabExtraOpts = [ "password-cache=yes" ];
     };
-    crypt-data = {
-      device = "/dev/disk/by-uuid/0ea8b154-f086-46da-9c50-663022169563";
+    crypt-src = {
+      device = "/dev/disk/by-uuid/07b1cd3f-81fe-4f1f-a8d1-0521a86f71ff";
+      crypttabExtraOpts = [ "password-cache=yes" ];
+    };
+    crypt-oracle = {
+      device = "/dev/disk/by-uuid/1210dc94-f2af-43d6-852f-52a8fada9cf5";
       crypttabExtraOpts = [ "password-cache=yes" ];
     };
   };
@@ -68,7 +71,7 @@ in
           ++ lib.optional (name != "crypt-nixos") rootUnlock;
         serviceConfig.KeyringMode = "shared";
       }
-    ) [ "crypt-nixos" "crypt-linux" "crypt-data" ]))
+    ) [ "crypt-nixos" "crypt-home" "crypt-src" "crypt-oracle" ]))
   ];
 
   fileSystems."/" = {
@@ -76,7 +79,7 @@ in
     fsType = "ext4";
   };
   fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/36a2f33d-eece-4d1b-bd47-02e72e9f8509";
+    device = "/dev/disk/by-uuid/b7b0b556-ecb2-48a0-9ebc-dfc3895004a0";
     fsType = "xfs";
   };
   fileSystems."/boot/efi" = {
@@ -85,19 +88,19 @@ in
     options = [ "umask=0077" ];
   };
   fileSystems."/home" = {
-    device = "/dev/disk/by-uuid/0b99bdad-6645-4919-965d-9306125186d2";
-    fsType = "xfs";
+    device = "/dev/mapper/crypt-home";
+    fsType = "ext4";
     neededForBoot = true;
     options = [ "x-systemd.device-timeout=infinity" ];
   };
   fileSystems."/mnt/src" = {
-    device = "/dev/disk/by-uuid/9df946b8-c0f8-48db-8c53-7419e0780b33";
+    device = "/dev/mapper/crypt-src";
     fsType = "ext4";
     options = [ "x-systemd.device-timeout=infinity" ];
   };
   fileSystems."/mnt/oracle" = {
-    device = "/dev/disk/by-uuid/a343a969-55d1-4086-8ec0-49f7e2947cb7";
-    fsType = "xfs";
+    device = "/dev/mapper/crypt-oracle";
+    fsType = "ext4";
     options = [
       "rw" "nosuid" "nodev" "nofail" "x-systemd.device-timeout=30s"
     ];
@@ -112,7 +115,7 @@ in
     ];
   };
   swapDevices = [
-    { device = "/dev/disk/by-uuid/62d909e5-d427-4cf4-a650-e18d07d0a019"; }
+    { device = "/dev/disk/by-uuid/9ade2d9f-e08f-4154-bfdb-75321e261e57"; }
   ];
 
   hardware.apple-t2 = {

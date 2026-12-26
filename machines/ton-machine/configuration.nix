@@ -6,8 +6,10 @@ let
 in
 {
   system.stateVersion = "26.05";
-  system.nixos.versionSuffix = ".12658.1f607aa79b63";
-  system.nixos.revision = "1f607aa79b6356ed45d3cd3c8079c196e79efa2c";
+  # This host is managed through flakes and has no root channel profile.
+  nix.channel.enable = false;
+  system.nixos.versionSuffix = ".3468.a70507a5bf7d";
+  system.nixos.revision = "a70507a5bf7d";
   networking.hostName = "ton-machine";
   networking.networkmanager.enable = true;
   # Keep the private T2 CDC-NCM link up with IPv6 link-local for Touch ID.
@@ -61,13 +63,13 @@ in
         menuentry "Oracle Linux" --class gnu-linux --id oracle-linux {
           insmod part_gpt
           insmod fat
-          search --no-floppy --fs-uuid --set=esp 5F66-17ED
+          search --no-floppy --fs-uuid --set=esp 8D79-E0BD
           chainloader ($esp)/EFI/redhat/shimx64.efi
         }
         menuentry "macOS" --class osx --id macos-t2 {
           insmod part_gpt
           insmod fat
-          search --no-floppy --fs-uuid --set=esp 5F66-17ED
+          search --no-floppy --fs-uuid --set=esp 8D79-E0BD
           chainloader ($esp)/EFI/macos-grub/refind_x64.efi
         }
       '';

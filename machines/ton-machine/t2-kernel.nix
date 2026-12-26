@@ -52,10 +52,9 @@
     '';
   };
 
-  # 6.18.57 backported the button driver's platform conversion without its
-  # fixed-event enumeration prerequisite. LNXPWRBN:00 otherwise has no input
-  # device, so blacklisting tiny_power_button alone leaves the key inert.
-  # Upstream: ab06eb9204010c61e754bf4e71ee6f554584714d.
+  # Linux 6.18.70 includes upstream fixed-event button registration
+  # (ab06eb9204010c61e754bf4e71ee6f554584714d). Disable the competing tiny
+  # power-button driver so the regular ACPI button driver owns the key.
   # On MacBookPro16,1, restore each AP's cache state as it comes online after
   # S3. The upstream v2 patch reports minutes-long resume on this model.
   boot.kernelPatches = [
@@ -72,8 +71,8 @@
       patch = ./patches/t2-6.18/5003-appletbdrm-reset-resume.patch;
     }
     {
-      name = "acpi-fixed-event-buttons";
-      patch = ./patches/acpi-fixed-event-buttons.patch;
+      name = "disable-acpi-tiny-power-button";
+      patch = null;
       structuredExtraConfig.ACPI_TINY_POWER_BUTTON = lib.kernel.no;
     }
   ];

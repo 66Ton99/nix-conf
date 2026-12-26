@@ -4,8 +4,8 @@
 
 let
 #  sources = import ../../nix/sources.nix;
-  isDarwin = pkgs.stdenv.isDarwin;
-  isLinux = pkgs.stdenv.isLinux;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  isLinux = pkgs.stdenv.hostPlatform.isLinux;
   codexDesktopPkg = if isLinux then pkgs.callPackage ../../pkgs/codex-desktop.nix { } else null;
   codexDesktopVersion = if isLinux then codexDesktopPkg.version else "unsupported";
   codexDesktopResources = if isLinux then "${codexDesktopPkg}/lib/chatgpt/resources" else "/nonexistent";
@@ -189,6 +189,14 @@ in {
     '';
     oh-my-zsh = {
       enable = true;
+      # The Docker plugin recopies its read-only completion into the cache at startup.
+      package = if isLinux then pkgs.oh-my-zsh.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace plugins/docker/docker.plugin.zsh \
+            --replace-fail 'command cp "''${plugin_dir}/completions/_docker" "$ZSH_CACHE_DIR/completions/_docker"' \
+                           'command cp -f "''${plugin_dir}/completions/_docker" "$ZSH_CACHE_DIR/completions/_docker"'
+        '';
+      }) else pkgs.oh-my-zsh;
       plugins = [ "git" "docker" "docker-compose"];
       theme = "robbyrussell";
     };
