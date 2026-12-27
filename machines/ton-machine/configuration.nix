@@ -88,7 +88,7 @@ in
   };
   security.rtkit.enable = true;
 
-  # Use rootless Podman for kind rather than kind's Docker auto-detection.
+  # Use rootless Podman for Kind, with its graphroot on the NixOS root filesystem.
   virtualisation.podman = {
     enable = true;
     dockerCompat = true;
@@ -227,6 +227,8 @@ in
     "d /home/ton/.config/nixos/zsh 0700 ton ton -"
     "d /home/ton/.cache/nixos 0700 ton ton -"
     "d /home/ton/.local/share/nixos 0700 ton ton -"
+    "d /var/lib/containers/ton 0700 ton ton -"
+    "z /var/lib/containers/ton 0700 ton ton -"
     # Keep the existing encrypted keyrings available under this host's XDG_DATA_HOME.
     "L+ /home/ton/.local/share/nixos/keyrings - ton ton - /home/ton/.local/share/keyrings"
     "d /home/ton/.local/state/nixos 0700 ton ton -"

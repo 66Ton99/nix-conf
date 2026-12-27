@@ -62,17 +62,17 @@ in {
       cacheHome = "/home/ton/.cache/nixos";
       dataHome = "/home/ton/.local/share/nixos";
       stateHome = "/home/ton/.local/state/nixos";
-      # Preserve the paths already stored in Podman's database. The shared
-      # home symlink resolves through /var/lib/containers/ton to Oracle's root.
+      # Keep rootless Podman storage on the NixOS root filesystem, separate
+      # from the shared home and Oracle data filesystems.
       configFile."containers/storage.conf".text = ''
         [storage]
         driver = "overlay"
-        graphroot = "/home/ton/.local/share/containers/storage"
+        graphroot = "/var/lib/containers/ton"
       '';
       configFile."containers/containers.conf".text = ''
         [engine]
-        static_dir = "/home/ton/.local/share/containers/storage/libpod"
-        volume_path = "/home/ton/.local/share/containers/storage/volumes"
+        static_dir = "/var/lib/containers/ton/libpod"
+        volume_path = "/var/lib/containers/ton/volumes"
       '';
       configFile."JetBrains/IntelliJIdea2026.2/keymaps/macOS-Complete.xml".source =
         ./intellij-idea/macOS-Complete.xml;

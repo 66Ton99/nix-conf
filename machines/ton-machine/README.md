@@ -37,10 +37,10 @@ filesystem, `systemd-backlight` restores the saved brightness.
 
 ## Rootless Podman and kind
 
-Podman stores rootless container data below `/var/lib/containers/ton`, backed
-by `/mnt/oracle/var/lib/containers/ton`. The Oracle filesystem keeps its
-`nosuid,nodev` flags; the dedicated container-storage bind mount enables
-`suid,dev`. The checked-in `kind-ofs.yaml` pins the tested node image and
+Podman stores rootless container data in `/var/lib/containers/ton` on the
+NixOS root filesystem. `systemd-tmpfiles` gives this directory to user `ton`;
+the Oracle filesystem is not involved. Kind uses the same rootless Podman
+store. The checked-in `kind-ofs.yaml` pins the tested node image and
 preserves the existing OFS node's port mapping and data/source mounts. Kind
 uses this image only when creating a node; it does not change an existing
 node's image. The active OFS cluster is managed by

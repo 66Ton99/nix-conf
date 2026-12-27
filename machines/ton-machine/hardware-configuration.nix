@@ -105,15 +105,6 @@ in
       "rw" "nosuid" "nodev" "nofail" "x-systemd.device-timeout=30s"
     ];
   };
-  # Keep the shared-home Podman path working while storing data on Oracle's root.
-  fileSystems."/var/lib/containers/ton" = {
-    device = "/mnt/oracle/var/lib/containers/ton";
-    fsType = "none";
-    options = [
-      "bind" "suid" "dev"
-      "x-systemd.requires-mounts-for=/mnt/oracle/var/lib/containers/ton"
-    ];
-  };
   swapDevices = [
     { device = "/dev/disk/by-uuid/9ade2d9f-e08f-4154-bfdb-75321e261e57"; }
   ];
