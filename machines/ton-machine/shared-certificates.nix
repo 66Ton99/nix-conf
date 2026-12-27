@@ -28,7 +28,8 @@ let
   googleChrome = pkgs.google-chrome.overrideAttrs (old: {
     postFixup = (old.postFixup or "") + ''
       substituteInPlace $out/bin/google-chrome-stable \
-        --replace-fail '--simulate-outdated-no-au=' '--autoConnect --simulate-outdated-no-au='
+        --replace-fail '--simulate-outdated-no-au=' \
+          '--autoConnect --disable-features=WebAuthenticationCable,WebAuthenticationPhoneSupport --simulate-outdated-no-au='
     '';
   });
   trustOFSLocalCaNss = pkgs.writeShellScript "trust-ofs-local-ca-nss-databases" ''

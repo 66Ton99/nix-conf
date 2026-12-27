@@ -1,5 +1,20 @@
 { config, lib, pkgs, ... }:
 let
+  fidoHome = "${config.users.users.ton.home}/.local/share/soft-fido2";
+
+  softFido2Python = pkgs.python3.withPackages (pythonPackages: [
+    (pythonPackages.callPackage ../../pkgs/soft-fido2.nix { })
+  ]);
+
+  initializeSoftFido2 = pkgs.writeShellScript "initialize-soft-fido2" ''
+    set -eu
+    ${pkgs.coreutils}/bin/install -d -m 0700 "$FIDO_HOME"
+    if [ ! -s "$FIDO_HOME/platform.key" ]; then
+      ${softFido2Python}/bin/python -c 'from soft_fido2.key_pair import KeyUtils; KeyUtils.create_platform_key()'
+    fi
+    ${pkgs.coreutils}/bin/chmod 0600 "$FIDO_HOME/platform.key"
+  '';
+
   sudoFingerprintSuccess = pkgs.writeShellScript "sudo-fingerprint-success" ''
     printf '%s\n' 'Fingerprint scan successful.'
   '';
@@ -161,15 +176,21 @@ in
   # Touch ID Virtual FIDO2 token daemon for WebAuthn in Chrome / browsers
   systemd.user.services.touchid-fido2 = {
     description = "Touch ID Virtual FIDO2 / WebAuthn Token";
-    wantedBy = [ "default.target" ];
-    path = with pkgs; [ coreutils fprintd libnotify ];
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
     environment = {
-      RUST_LOG = "info";
+      FIDO_HOME = fidoHome;
+      SOFT_FIDO2_DEBUG_LEVEL = "INFO";
     };
     serviceConfig = {
-      ExecStart = "/home/ton/.local/bin/touchid-fido2";
-      Restart = "always";
-      RestartSec = 2;
+      ExecStartPre = "${initializeSoftFido2}";
+      ExecStart = "${softFido2Python}/bin/python -m soft_fido2";
+      UMask = "0077";
+      Restart = "on-failure";
+      RestartSec = 5;
+      TimeoutStopSec = 10;
+      KillMode = "mixed";
     };
   };
 

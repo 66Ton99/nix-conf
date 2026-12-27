@@ -1,0 +1,308 @@
+--- a/soft_fido2/ctap/cborcmd.py
++++ b/soft_fido2/ctap/cborcmd.py
+@@ -231,7 +231,7 @@
+         if os.environ.get('SOFT_FIDO2_SKIP_UP', 'False').lower() in ['y', 'yes', '1', 'true', 't']:
+             colour_print(colour=bcolors.WARNING, component='Authenticator.gather_user_presence',
+                     msg='Skipping user presence check')
+-            AuthenticatorAPI.cache_up(self.cid, "verified")
++            AuthenticatorAPI.cache_up(self.cid, "present")
+             return True
+         
+         if AuthenticatorAPI.has_cached_up(self.cid):
+@@ -262,14 +262,14 @@
+                 # D-Bus Python bindings not installed
+                 fprint_available = False
+         
+-        # Start GUI prompt (always show this)
+-        colour_print(colour=bcolors.OKBLUE, component='Authenticator.gather_user_presence',
+-                    msg=f'Starting GUI prompt for user presence (context: {context})')
++        # Use the GUI prompt only when no fingerprint device is available.
++        # With fprintd, the fingerprint is the sole approval path.
+         start_time = time.time()
+         MessageQueue.notify_auth.queue.clear()
+-        MessageQueue.notify_sysapp.put(
+-            QueueMessageType.USER_REQUEST_FPRINT if fprint_thread is not None
+-            else QueueMessageType.USER_REQUEST)
++        if fprint_thread is None:
++            colour_print(colour=bcolors.OKBLUE, component='Authenticator.gather_user_presence',
++                        msg=f'Starting GUI prompt for user presence (context: {context})')
++            MessageQueue.notify_sysapp.put(QueueMessageType.USER_REQUEST)
+   
+         status_code = 0x02 # = STATUS_UPNEEDED (waiting for user presence)        
+         colour_print(colour=bcolors.OKBLUE, component='Authenticator.gather_user_presence',
+@@ -296,7 +296,7 @@
+                     worker.join()
+                     AuthenticatorAPI.cache_up(self.cid, "verified")
+                     return True
+-                # If fingerprint failed, continue waiting for GUI
++                # A failed fingerprint scan cannot be replaced by GUI approval.
+             
+             # Check for GUI click
+             if MessageQueue.notify_auth.qsize() > 0:
+@@ -306,7 +306,7 @@
+                                 msg='GUI click accepted')
+                     worker.interrupt()
+                     worker.join()
+-                    AuthenticatorAPI.cache_up(self.cid, "verified")
++                    AuthenticatorAPI.cache_up(self.cid, "present")
+                     return True
+                 else: # User rejected, CLOSE_EVENT, or timeout. Signal the UI to dismiss the notification
+                     MessageQueue.notify_sysapp.put(QueueMessageType.AUTH_RESPONSE)
+@@ -355,59 +355,61 @@
+         return self._set_rsp_fields(list(result))
+ 
+ 
+-    # authenticatorSelection - return ok if UP; else error
++    # authenticatorSelection - ask for UP and return the selection result.
+     def _auth_select(self, _):
+-        result = (self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED).to_bytes(1, 'big')
+-        if AuthenticatorAPI.has_cached_up(self.cid):
+-            result = (self.CBORStatusCode.CTAP2_OK).to_bytes(1, 'big')
+-        return self._set_rsp_fields(list(result))
++        logging.info('CTAP authenticatorSelection received')
++        if self.gather_user_presence(context='authselect'):
++            status = self.CBORStatusCode.CTAP2_OK
++        else:
++            status = self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED
++        logging.info('CTAP authenticatorSelection response status=0x%02x', status)
++        return self._set_rsp_fields(list(status.to_bytes(1, 'big')))
+ 
+ 
+-    # authenticatorGetInfo - now gathers user presence before returning info
++    # authenticatorGetInfo reports capabilities without requiring user presence.
+     def _get_info(self, _):
+-        # Gather user presence with keepalive support
+-        if not self.gather_user_presence(context='getinfo'):
+-            colour_print(colour=bcolors.FAIL, component='CBORCommand._get_info',
+-                        msg='User presence verification failed or denied')
+-            return self._set_rsp_fields(
+-                list((self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED).to_bytes(1, 'big'))
+-            )
++        from soft_fido2.platform import get_biometric_device
++
++        logging.info('CTAP authenticatorGetInfo received')
++        # GetInfo can run before the user selects this authenticator. Keep it
++        # non-interactive; request verification during selection or the
++        # credential operation itself.
+ 
+         fido_home = os.environ.get('FIDO_HOME', os.path.expanduser('~/.fido'))
+         ctap1_mode = (PlatformConfig(fido_home).ctap_version == PlatformConfig.CTAP_VERSION_CTAP1)
+ 
++        uv_available = get_biometric_device().is_available()
+         result: dict[int, typing.Any] = {
+             0x01: ["FIDO_2_1", "FIDO_2_0"],
+             0x02: ['hmac-secret'],
+             #0x03: b"\xF1D0" * 4,
+             0x03: b"\x00" * 16,
+-            0x04: {'rk': True, 'up': True, 'plat': False, 'clientPin': True},
++            # Keep CTAP map keys in canonical CBOR order; Chromium rejects a
++            # non-canonical authenticatorGetInfo response.
++            0x04: {'rk': True, 'up': True, 'uv': uv_available, 'plat': False},
+             0x05: 1200,
+-            0x06: [1],
+         }
+ 
+         if ctap1_mode:
+             result[0x01] = ["FIDO_2_0", "U2F_V2"]
+             result[0x04] = {'up': True, 'plat': False}
+-            del result[0x06]
++            result.pop(0x06, None)
+             colour_print(colour=bcolors.OKBLUE, component='CBORCommand._get_info',
+                         msg='CTAP1 mode: advertising U2F_V2, no PIN protocol')
+         else:
+             colour_print(colour=bcolors.OKBLUE, component='CBORCommand._get_info',
+-                        msg='CTAP2 mode: advertising FIDO_2_1 with PIN protocol')
++                        msg='CTAP2 mode: advertising built-in biometric user verification')
+ 
+         result_bytes = bytes((self.CBORStatusCode.CTAP2_OK).to_bytes(1, 'big') + cbor.dumps(result))
++        logging.info('CTAP authenticatorGetInfo response status=0x%02x uv=%s', self.CBORStatusCode.CTAP2_OK, uv_available)
+         logging.debug(f"len: {len(result_bytes)}")
+         return self._set_rsp_fields(list(result_bytes))
+ 
+     def _make_cred(self, ba):
++        logging.info('CTAP authenticatorMakeCredential received')
+         # https://fidoalliance.org/specs/fido-v2.2-rd-20230321/fido-client-to-authenticator-protocol-v2.2-rd-20230321.html#authenticatorMakeCredential
+-        # Verify UP/UV was already gathered during getInfo
+-        if not AuthenticatorAPI.has_cached_up(self.cid):
+-            colour_print(colour=bcolors.FAIL, component='CBORCommand._make_cred',
+-                        msg='UP not cached - should have been gathered in getInfo')
+-            return self._set_rsp_fields(list((self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED).to_bytes(1, 'big')))
+-        
++        # Chrome may delay MakeCredential while the user selects the key.
++        # Recheck if the initial biometric result has expired.
+         req = cbor.loads(ba)
+         colour_print(colour=bcolors.FAIL, component='CBORCommand._make_cred',
+                      msg='CBOR request {}'.format(req))
+@@ -416,8 +416,13 @@
+                 colour_print(colour=bcolors.FAIL, component='CBORCommand._make_cred',
+                              msg='{} missing from request:\n{}'.format(prop[1], cbor.dumps(req)))
+                 logging.debug("Missing required property %s" % prop[1])
++                logging.info('CTAP authenticatorMakeCredential response status=0x%02x', self.CBORStatusCode.CTAP2_ERR_MISSING_PARAMETER)
+                 return self._set_rsp_fields( list((self.CBORStatusCode.CTAP2_ERR_MISSING_PARAMETER).to_bytes(1, 'big')) )
+ 
++        if not AuthenticatorAPI.has_cached_up(self.cid) and not self.gather_user_presence(context='makecred'):
++            logging.info('CTAP authenticatorMakeCredential response status=0x%02x', self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED)
++            return self._set_rsp_fields(list((self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED).to_bytes(1, 'big')))
++
+         # Get user authentication state and options
+         options = req.get(0x07, {})
+         rk_required = options.get('rk', False)
+@@ -425,6 +430,7 @@
+         if uv_required and AuthenticatorAPI.get_user_state(self.cid) != "verified": # only ask for lock if uv in req
+             colour_print(colour=bcolors.FAIL, component='CBORCommand._make_cred',
+                         msg='UV required by RP but not provided by user')
++            logging.info('CTAP authenticatorMakeCredential response status=0x%02x', self.CBORStatusCode.CTAP2_ERR_PUAT_REQUIRED)
+             return self._set_rsp_fields(list((self.CBORStatusCode.CTAP2_ERR_PUAT_REQUIRED).to_bytes(1, 'big')))
+         
+         pinAuth = req.get(0x08)
+@@ -433,6 +439,7 @@
+             if not self._verify_pin_token(req.get(0x01), pinAuth):
+                 if self.cid in AuthenticatorAPI._open_keys:
+                     result = (self.CBORStatusCode.CTAP2_ERR_PIN_AUTH_INVALID).to_bytes(1, 'big')
++                logging.info('CTAP authenticatorMakeCredential response status=0x%02x', result[0])
+                 return self._set_rsp_fields(list(result))
+         error, authData, attStmt = AuthenticatorAPI.attestation_out(req.get(0x01), req.get(0x02), req.get(0x03),
+                                             req.get(0x04), req.get(0x05), req.get(0x06), 
+@@ -447,6 +454,7 @@
+                 0x03: attStmt
+             }
+             result = (self.CBORStatusCode.CTAP2_OK).to_bytes(1, 'big') + cbor.dumps(rsp)
++        logging.info('CTAP authenticatorMakeCredential response status=0x%02x', result[0])
+         return self._set_rsp_fields(list(result))
+ 
+     # --- U2F delegation ---
+@@ -461,13 +469,9 @@
+         return U2FHandler.dispatch(cid, cmd_byte, apdu, CBORCommand)
+ 
+     def _get_assertion(self, ba):
++        logging.info('CTAP authenticatorGetAssertion received')
+         # https://fidoalliance.org/specs/fido-v2.2-rd-20230321/fido-client-to-authenticator-protocol-v2.2-rd-20230321.html#authenticatorGetAssertion
+-        # Verify UP was already gathered during getInfo
+-        if not AuthenticatorAPI.has_cached_up(self.cid):
+-            colour_print(colour=bcolors.FAIL, component='CBORCommand._get_assertion',
+-                        msg='UP not cached - should have been gathered in getInfo')
+-            return self._set_rsp_fields(list((self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED).to_bytes(1, 'big')))
+-        
++        # Recheck if the initial biometric result has expired.
+         req = cbor.loads(ba)
+         colour_print(colour=bcolors.FAIL, component='CBORCommand._get_assertion',
+                      msg='CBOR request {}'.format(req))
+@@ -476,14 +480,20 @@
+                 colour_print(colour=bcolors.FAIL, component='CBORCommand._get_assertion',
+                              msg='{} missing from request:\n{}'.format(prop[1], cbor.dumps(req)))
+                 logging.debug("Missing required property %s" % prop[1])
++                logging.info('CTAP authenticatorGetAssertion response status=0x%02x', self.CBORStatusCode.CTAP2_ERR_MISSING_PARAMETER)
+                 return self._set_rsp_fields( list((self.CBORStatusCode.CTAP2_ERR_MISSING_PARAMETER).to_bytes(1, 'big')) )
++
++        if not AuthenticatorAPI.has_cached_up(self.cid) and not self.gather_user_presence(context='getassertion'):
++            logging.info('CTAP authenticatorGetAssertion response status=0x%02x', self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED)
++            return self._set_rsp_fields(list((self.CBORStatusCode.CTAP2_ERR_OPERATION_DENIED).to_bytes(1, 'big')))
+         
+         pinAuth = req.get(0x06)
+         options = req.get(0x05, {})
+         uv_required = options.get('uv', False)
+-        if uv_required and not pinAuth: # If UV is required but pinAuth is missing, fail
++        if uv_required and AuthenticatorAPI.get_user_state(self.cid) != "verified":
+             colour_print(colour=bcolors.FAIL, component='CBORCommand._get_assertion',
+-                        msg='UV required but pinAuth missing')
++                        msg='UV required but biometric verification is missing')
++            logging.info('CTAP authenticatorGetAssertion response status=0x%02x', self.CBORStatusCode.CTAP2_ERR_PUAT_REQUIRED)
+             return self._set_rsp_fields(list((self.CBORStatusCode.CTAP2_ERR_PUAT_REQUIRED).to_bytes(1, 'big')))
+ 
+         if pinAuth: # If pinAuth is present, validate it
+@@ -491,6 +501,7 @@
+                 result = (self.CBORStatusCode.CTAP2_ERR_PUAT_REQUIRED).to_bytes(1, 'big')
+                 if self.cid in AuthenticatorAPI._open_keys:
+                     result = (self.CBORStatusCode.CTAP2_ERR_PIN_AUTH_INVALID).to_bytes(1, 'big')
++                logging.info('CTAP authenticatorGetAssertion response status=0x%02x', result[0])
+                 return self._set_rsp_fields(list(result))
+         
+         error, credential, authData, signature, userHandle = AuthenticatorAPI.assertion_out(req.get(0x01),
+@@ -507,4 +518,5 @@
+             if userHandle:
+                 rsp[0x04] = {'id': userHandle}
+             result = (self.CBORStatusCode.CTAP2_OK).to_bytes(1, 'big') + cbor.dumps(rsp)
++        logging.info('CTAP authenticatorGetAssertion response status=0x%02x', result[0])
+         return self._set_rsp_fields(list(result))
+--- a/soft_fido2/ctap/api.py
++++ b/soft_fido2/ctap/api.py
+@@ -581,6 +581,7 @@
+     def attestation_out(cls, clientDataHash, rp, user, pkCredsParams, excludeList, exts, options, cid):
+         colour_print(colour=bcolors.OKPINK, component='Authenticator.attestation_out',
+                      msg='open keys: {}'.format(cls._open_keys))
++        uv = cls.get_user_state(cid) == "verified"
+ 
+         try:
+             passkey, res_creds, attestation, req_rk = cls._resolve_passkey(options, cid)
+@@ -600,8 +601,8 @@
+             return CBORStatusCode.CTAP2_ERR_CREDENTIAL_EXCLUDED, None, None
+ 
+         authenticator, cred_id = cls._create_authenticator(rp['id'], passkey, pkCredsParams)
+-        authData = authenticator.build_authenticator_data({'rp': rp}, 
+-                                attestation, authenticator.kp, uv=True, up=True, be=False, bs=False)
++        authData = authenticator.build_authenticator_data({'rp': rp},
++                                attestation, authenticator.kp, uv=uv, up=True, be=False, bs=False)
+         colour_print(colour=bcolors.OKPINK, component='Authenticator.attestation_out',
+                     msg=f'credId: {cred_id}; toSign: {base64.b64encode(bytes([*authData, *clientDataHash])).decode()}')
+         attStmt = authenticator.process_attestation_statement(attestation,
+@@ -617,7 +618,7 @@
+ 
+ 
+     @classmethod
+-    def _maybe_next_assertion(cls, rpId, ca_kp, ca_x5c, clientDataHash, cred):
++    def _maybe_next_assertion(cls, rpId, ca_kp, ca_x5c, clientDataHash, cred, uv=False):
+         seed = KeyUtils.get_passkey_seed(
+             rpId.encode(),
+             ca_kp.get_private(),
+@@ -633,7 +634,7 @@
+                                             caKeyPair=ca_kp, caCert=ca_x5c, sKey=skey)
+         #Generate the assertion response data
+         authData = _authenticator.build_authenticator_data({'rpId': rpId}, 'packed',
+-                                    _authenticator.kp, True, up=True, be=False, bs=False)
++                                    _authenticator.kp, uv, up=True, be=False, bs=False)
+         sig = _authenticator.assertion_signature(authData, clientDataHash, _authenticator.kp)
+         userHandle = cred.get("user")
+         credential = {
+@@ -644,7 +645,7 @@
+ 
+ 
+     @classmethod
+-    def _maybe_platform_assertion(cls, rpId, clientDataHash, allowedList):
++    def _maybe_platform_assertion(cls, rpId, clientDataHash, allowedList, uv=False):
+         plat_key = KeyUtils._get_platform_kp()
+         seed = KeyUtils.get_passkey_seed(
+             rpId.encode(),
+@@ -665,7 +666,7 @@
+                                                     caKeyPair=plat_key, caCert=None, sKey=skey)
+                 #Generate the assertion response data
+                 authData = _authenticator.build_authenticator_data({'rpId': rpId}, 'packed',
+-                                    _authenticator.kp, True, up=True, be=False, bs=False)
++                                    _authenticator.kp, uv, up=True, be=False, bs=False)
+                 sig = _authenticator.assertion_signature(authData, clientDataHash, _authenticator.kp)
+                 credential = {
+                         "id": cred_id,
+@@ -681,6 +682,7 @@
+ 
+     @classmethod
+     def assertion_out(cls, rpId, clientDataHash, allowedList, exts, cid):
++        uv = cls.get_user_state(cid) == "verified"
+         if cid in cls._open_keys.keys() and isinstance(cls._open_keys[cid].get('kp'), KeyPair): ## Try return a res cred assertion
+             passkey = cls._open_keys[cid]
+             ca_x5c = passkey.get('x5c')
+@@ -696,14 +698,14 @@
+                             allowedList += [{'id': cred.get('cred.id'), 'user': cred.get('user.id')}]
+                 for cred in allowedList:
+                     try:
+-                        return cls._maybe_next_assertion(rpId, ca_kp, ca_x5c, clientDataHash, cred)
++                        return cls._maybe_next_assertion(rpId, ca_kp, ca_x5c, clientDataHash, cred, uv=uv)
+                     except Exception as e:
+                         colour_print(colour=bcolors.FAIL, component='FIDO2Authenticator.assertion_out',
+                                     msg=f'Could not retrieve key pair from credential id {cred}')
+                         logging.exception(e, stack_info=True)
+                         continue
+         ## No resident or passkeyCA credentials...try platform key
+-        return cls._maybe_platform_assertion(rpId, clientDataHash, allowedList)
++        return cls._maybe_platform_assertion(rpId, clientDataHash, allowedList, uv=uv)
+ 
+ 
+     @classmethod
