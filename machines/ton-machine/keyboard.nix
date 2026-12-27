@@ -4,6 +4,8 @@ let
   # pinned unstable package so validation never needs to open input devices.
   xremap = pkgs.unstable.xremap;
   extension = pkgs.gnomeExtensions.xremap;
+  caffeine = pkgs.gnomeExtensions.caffeine;
+  topHat = pkgs.gnomeExtensions.tophat;
   dashToDock = pkgs.gnomeExtensions.dash-to-dock.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
       cat >> "$out/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/stylesheet.css" <<'EOF'
@@ -228,8 +230,24 @@ let
       ambient-enabled = false;
       idle-dim = false;
     };
+    "org/gnome/shell/extensions/caffeine" = {
+      user-enabled = true;
+      restore-state = true;
+      show-indicator = "only-active";
+    };
+    "org/gnome/shell/extensions/tophat" = {
+      position-in-panel = "right";
+      show-cpu = true;
+      show-mem = true;
+      show-net = false;
+      show-disk = false;
+      show-fs = false;
+      cpu-display = "chart";
+      mem-display = "chart";
+      cpu-show-cores = false;
+    };
     "org/gnome/shell" = {
-      enabled-extensions = [ extension.extensionUuid dashToDock.extensionUuid "macos-osd@ton" ];
+      enabled-extensions = [ extension.extensionUuid caffeine.extensionUuid topHat.extensionUuid dashToDock.extensionUuid "macos-osd@ton" ];
       disable-user-extensions = false;
     };
     "org/gnome/shell/extensions/dash-to-dock" = {
@@ -310,7 +328,7 @@ in {
     AttrKeyboardIntegration=internal
   '';
 
-  environment.systemPackages = [ xremap extension dashToDock macosOsd ];
+  environment.systemPackages = [ xremap extension caffeine topHat dashToDock macosOsd ];
   hardware.uinput.enable = true;
   programs.ydotool.enable = true;
   users.users.ton.extraGroups = [ "input" "uinput" ];
