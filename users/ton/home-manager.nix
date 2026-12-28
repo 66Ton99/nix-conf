@@ -55,11 +55,13 @@ let
 
   # For our MANPAGER env var
   # https://github.com/sharkdp/bat/issues/1145
-  manpager = (pkgs.writeShellScriptBin "manpager" (if isDarwin then ''
-    sh -c 'col -bx | bat -l man -p'
-    '' else ''
-    cat "$1" | col -bx | bat --language man --style plain
-  ''));
+  manpager = pkgs.writeShellApplication {
+    name = "manpager";
+    runtimeInputs = [ pkgs.bat ] ++ lib.optionals isLinux [ pkgs.util-linux ];
+    text = ''
+      col -bx | bat --language man --style plain
+    '';
+  };
 in {
   # Home-manager 22.11 requires this be set. We never set it so we have
   # to use the old state version.

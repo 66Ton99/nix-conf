@@ -38,8 +38,8 @@ let
     systemd
   ];
   vendorLibraryDirectories = [
-    "/home/ton/bin/ToolBox/jre/lib"
-    "/home/ton/bin/ToolBox/jre/lib/server"
+    "/home/ton/bin/jetbrains-toolbox/bin/jre/lib"
+    "/home/ton/bin/jetbrains-toolbox/bin/jre/lib/server"
     "/home/ton/.local/share/JetBrains/Toolbox/apps/intellij-idea/jbr/lib"
     "/home/ton/.local/share/JetBrains/Toolbox/apps/intellij-idea/jbr/lib/server"
   ];
@@ -55,7 +55,7 @@ let
   '';
   jetbrainsToolbox = makeLauncher
     "jetbrains-toolbox"
-    "/home/ton/bin/ToolBox/jetbrains-toolbox";
+    "/home/ton/bin/jetbrains-toolbox/bin/jetbrains-toolbox";
   intellijIdea = makeLauncher
     "intellij-idea"
     "/home/ton/.local/share/JetBrains/Toolbox/apps/intellij-idea/bin/idea";

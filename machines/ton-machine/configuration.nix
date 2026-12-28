@@ -59,7 +59,7 @@ in
   boot.loader = {
     efi = {
       efiSysMountPoint = "/boot/efi";
-      canTouchEfiVariables = false;
+      canTouchEfiVariables = true;
     };
     grub = {
       enable = true;

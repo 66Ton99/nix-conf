@@ -32,12 +32,20 @@ let
           '--autoConnect --disable-features=WebAuthenticationCable,WebAuthenticationPhoneSupport --simulate-outdated-no-au='
     '';
   });
+  ofsLocalRootCa = pkgs.writeText "ofs-kind-local-root-ca.crt"
+    (builtins.readFile ./certs/ofs-kind-local-root-ca.crt);
   trustOFSLocalCaNss = pkgs.writeShellScript "trust-ofs-local-ca-nss-databases" ''
     set -eu
+    nickname="OFS local development root CA"
     for db in /home/ton/.pki/nssdb /home/ton/.local/share/nixos/pki/nssdb; do
-      if [ -f "$db/cert9.db" ]; then
-        ${pkgs.nss.tools}/bin/certutil -M -d "sql:$db" -n "OFS local development root CA" -t "CT,,"
+      ${pkgs.coreutils}/bin/install -d -m 0700 "$db"
+      if [ ! -f "$db/cert9.db" ]; then
+        ${pkgs.nss.tools}/bin/certutil -N -d "sql:$db" --empty-password
       fi
+      if ${pkgs.nss.tools}/bin/certutil -L -d "sql:$db" -n "$nickname" >/dev/null 2>&1; then
+        ${pkgs.nss.tools}/bin/certutil -D -d "sql:$db" -n "$nickname"
+      fi
+      ${pkgs.nss.tools}/bin/certutil -A -d "sql:$db" -n "$nickname" -t "CT,," -i ${ofsLocalRootCa}
     done
   '';
 in {
@@ -79,7 +87,6 @@ in {
   systemd.user.services.ofs-local-ca-nss-trust = {
     description = "Trust the OFS local development CA in shared NSS databases";
     wantedBy = [ "default.target" ];
-    unitConfig.ConditionPathExists = "/home/ton/.pki/nssdb/cert9.db";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${trustOFSLocalCaNss}";
