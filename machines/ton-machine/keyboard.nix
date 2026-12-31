@@ -252,6 +252,7 @@ let
     "org/gnome/shell" = {
       enabled-extensions = [ extension.extensionUuid caffeine.extensionUuid topHat.extensionUuid dashToDock.extensionUuid "macos-osd@ton" ];
       disable-user-extensions = false;
+      always-show-log-out = true;
     };
     "org/gnome/shell/extensions/dash-to-dock" = {
       dock-position = "BOTTOM";
