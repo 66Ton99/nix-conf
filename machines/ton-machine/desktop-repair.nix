@@ -32,6 +32,15 @@ let
   '';
   shortcut = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/nixos-guake/";
 in {
+  nixpkgs.overlays = [
+    (_final: prev: {
+      # GNOME Shell 51 hides fingerprint authentication on the initial GDM login.
+      gnome-shell = prev.gnome-shell.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./patches/gnome-shell-fingerprint-login.patch ];
+      });
+    })
+  ];
+
   # GDM 50 writes its environment.d/gdm.conf into its default .config.
   # Applying ton's XDG paths to the greeter hides that file and its DCONF_PROFILE.
   environment.extraInit = lib.mkAfter ''

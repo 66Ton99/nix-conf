@@ -133,13 +133,16 @@ in
       };
     };
     su.fprintAuth = true;
-    gdm-fingerprint.rules.auth.systemd_loadkey = {
-      enable = true;
-      order = 10650;
-      control = "optional";
-      modulePath = "${config.systemd.package}/lib/security/pam_systemd_loadkey.so";
-      settings = {
-        keyname = "cryptsetup";
+    gdm-fingerprint = {
+      fprintAuth = true;
+      rules.auth.systemd_loadkey = {
+        enable = true;
+        order = 10650;
+        control = "optional";
+        modulePath = "${config.systemd.package}/lib/security/pam_systemd_loadkey.so";
+        settings = {
+          keyname = "cryptsetup";
+        };
       };
     };
     gdm-autologin.rules.auth.systemd_loadkey = {

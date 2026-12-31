@@ -1,0 +1,24 @@
+diff --git a/js/gdm/authServicesLegacy.js b/js/gdm/authServicesLegacy.js
+--- a/js/gdm/authServicesLegacy.js
++++ b/js/gdm/authServicesLegacy.js
+@@ -97,4 +97,4 @@
+     _handleSelectMechanism() {
+-        if (this._selectedMechanism)
++        if (this._selectedMechanism && this._userName)
+             this.emit('reset', {softReset: true});
+     }
+@@ -376,1 +376,1 @@
+-            this._userName);
++            this._selectedMechanism && this._userName);
+@@ -416,5 +416,2 @@
+     _connectFingerprintManager() {
+-        if (!this._reauthOnly)
+-            return;
+-
+         this._fingerprintManager = FingerprintManager.getFingerprintManager();
+@@ -438,3 +438,4 @@
+         this._updateEnabledMechanisms();
+-        this.emit('reset', {softReset: true, reuseEntryText: true});
++        if (this._userName)
++            this.emit('reset', {softReset: true, reuseEntryText: true});
+     }
