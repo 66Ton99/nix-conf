@@ -5,7 +5,10 @@ let
   xremap = pkgs.unstable.xremap;
   extension = pkgs.gnomeExtensions.xremap;
   caffeine = pkgs.gnomeExtensions.caffeine;
-  topHat = pkgs.gnomeExtensions.tophat;
+  # Pinned nixpkgs still has TopHat 24, so carry its upstream GNOME 51 fix.
+  topHat = pkgs.gnomeExtensions.tophat.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./tophat-gnome51.patch ];
+  });
   dashToDock = pkgs.gnomeExtensions.dash-to-dock.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
       cat >> "$out/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/stylesheet.css" <<'EOF'

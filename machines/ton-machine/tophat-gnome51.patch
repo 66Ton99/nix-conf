@@ -1,0 +1,188 @@
+--- a/metadata.json
++++ b/metadata.json
+@@ -10,9 +10,10 @@
+     "47",
+     "48",
+     "49",
+-    "50"
++    "50",
++    "51"
+   ],
+   "url": "https://github.com/fflewddur/tophat",
+   "uuid": "tophat@fflewddur.github.io",
+   "version": 24
+-}
+\ No newline at end of file
++}
+--- /dev/null
++++ b/compat.js
+@@ -0,0 +1,32 @@
++import Clutter from 'gi://Clutter';
++import St from 'gi://St';
++
++import * as Config from 'resource:///org/gnome/shell/misc/config.js';
++
++// St.BoxLayout gained orientation in GNOME 48; vertical was removed in 51.
++export const orientationProperty =
++    'orientation' in St.BoxLayout.prototype ? 'orientation' : 'vertical';
++
++export function boxOrientation(vertical) {
++    return orientationProperty === 'orientation'
++        ? {
++            orientation: vertical
++                ? Clutter.Orientation.VERTICAL
++                : Clutter.Orientation.HORIZONTAL,
++        }
++        : { vertical };
++}
++
++export function isVertical(box) {
++    return orientationProperty === 'orientation'
++        ? box.orientation === Clutter.Orientation.VERTICAL
++        : box.vertical;
++}
++
++export function setVertical(box, vertical) {
++    box.set(boxOrientation(vertical));
++}
++
++export const menuAnimation = (Number(Config.PACKAGE_VERSION.split('.')[0]) >= 51
++    ? { animate: true }
++    : true);
+--- a/disk.js
++++ b/disk.js
+@@ -19,6 +19,7 @@
+ import { bytesToHumanString, DisplayType, getDisplayTypeSetting, roundMax, } from './helpers.js';
+ import { HistoryChart, HistoryStyle } from './history.js';
+ import { Orientation } from './meter.js';
++import { boxOrientation, orientationProperty, setVertical } from './compat.js';
+ import { TopHatMonitor, MeterNoVal, NumTopProcs, TopProc } from './monitor.js';
+ class FSWidgets {
+     mount;
+@@ -64,9 +65,9 @@
+         this.meter.setNumBars(1);
+         this.meter.setOrientation(Orientation.Vertical);
+         this.add_child(this.meter);
+-        const vbox = new St.BoxLayout({ vertical: true });
+-        vbox.connect('notify::vertical', (obj) => {
+-            obj.vertical = true;
++        const vbox = new St.BoxLayout(boxOrientation(true));
++        vbox.connect(`notify::${orientationProperty}`, (obj) => {
++            setVertical(obj, true);
+         });
+         this.add_child(vbox);
+         const valueRead = new St.Label({
+--- a/history.js
++++ b/history.js
+@@ -15,6 +15,7 @@
+ import St from 'gi://St';
+ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+ import { MaxHistoryLen } from './vitals.js';
++import { boxOrientation } from './compat.js';
+ export var HistoryStyle;
+ (function (HistoryStyle) {
+     HistoryStyle[HistoryStyle["SINGLE"] = 0] = "SINGLE";
+@@ -227,7 +228,7 @@
+             }
+             this.chart.add_style_class_name('tophat-chart-stacked-top');
+         }
+-        const vbox = new St.BoxLayout({ vertical: true, y_expand: true });
++        const vbox = new St.BoxLayout({ ...boxOrientation(true), y_expand: true });
+         this.lm.attach(vbox, 2, 0, 1, 2);
+         this.yLabelTop.text = '100%';
+         this.yLabelTop.y_align = Clutter.ActorAlign.START;
+--- a/meter.js
++++ b/meter.js
+@@ -15,6 +15,7 @@
+ import GObject from 'gi://GObject';
+ import St from 'gi://St';
+ import { adjustAnimationTime } from 'resource:///org/gnome/shell/misc/animationUtils.js';
++import { isVertical, setVertical } from './compat.js';
+ export const AnimationDuration = 250;
+ export const AnimationEasing = Clutter.AnimationMode.LINEAR;
+ export var Orientation;
+@@ -180,8 +181,8 @@
+     }
+     reorient() {
+         // This is to play nice with the dash-to-panel extension
+-        const wasVertical = this.vertical;
+-        this.set_vertical(false);
++        const wasVertical = isVertical(this);
++        setVertical(this, false);
+         this.set_x_expand(false);
+         this.set_x_align(Clutter.ActorAlign.CENTER);
+         this.set_y_align(Clutter.ActorAlign.CENTER);
+--- a/monitor.js
++++ b/monitor.js
+@@ -20,6 +20,7 @@
+ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+ import { Extension, ngettext, } from 'resource:///org/gnome/shell/extensions/extension.js';
+ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
++import { menuAnimation, orientationProperty } from './compat.js';
+ const GnomeMajorVer = parseInt(Config.PACKAGE_VERSION.split('.')[0]);
+ import { MaxHistoryLen } from './vitals.js';
+ import { TopHatMeter } from './meter.js';
+@@ -60,11 +61,11 @@
+             if (event.type() === Clutter.EventType.ENTER) {
+                 if (this.tooltipLabel.label.text &&
+                     this.tooltipLabel.label.text.length > 35) {
+-                    this.tooltip?.open(true);
++                    this.tooltip?.open(menuAnimation);
+                 }
+             }
+             else if (event.type() === Clutter.EventType.LEAVE) {
+-                this.tooltip?.close(true);
++                this.tooltip?.close(menuAnimation);
+             }
+         });
+         this.cmd.connect('destroy', () => {
+@@ -149,7 +150,7 @@
+         this.themeContextChanged = this.themeContext.connect('changed', () => {
+             [this.color, this.useAccentColor] = this.updateColor();
+         });
+-        this.meter.connect('notify::vertical', () => {
++        this.meter.connect(`notify::${orientationProperty}`, () => {
+             this.meter.reorient();
+         });
+     }
+@@ -196,7 +197,7 @@
+                 fallback_icon_name: 'utilities-system-monitor-symbolic',
+             });
+             button.connect('clicked', () => {
+-                this.menu.close(true);
++                this.menu.close(menuAnimation);
+                 app.activate();
+             });
+             this.menuActionBox.add_child(button);
+@@ -207,7 +208,7 @@
+             icon_name: 'preferences-system-symbolic',
+         });
+         button.connect('clicked', () => {
+-            this.menu.close(true);
++            this.menu.close(menuAnimation);
+             try {
+                 const obj = Extension.lookupByUUID('tophat@fflewddur.github.io');
+                 obj?.openPreferences();
+--- a/net.js
++++ b/net.js
+@@ -17,6 +17,7 @@
+ import NM from 'gi://NM';
+ import { gettext as _, } from 'resource:///org/gnome/shell/extensions/extension.js';
+ import { TopHatMonitor, MeterNoVal } from './monitor.js';
++import { boxOrientation, orientationProperty, setVertical } from './compat.js';
+ import { bytesToHumanString, roundMax } from './helpers.js';
+ import { HistoryChart, HistoryStyle } from './history.js';
+ export const NetMonitor = GObject.registerClass(class NetMonitor extends TopHatMonitor {
+@@ -35,9 +36,9 @@
+         const gicon = Gio.icon_new_for_string(`${this.metadata.path}/icons/hicolor/scalable/actions/net-icon-symbolic.svg`);
+         this.icon.set_gicon(gicon);
+         this.icon.add_style_class_name('tophat-panel-icon-net');
+-        const vbox = new St.BoxLayout({ vertical: true });
+-        vbox.connect('notify::vertical', (obj) => {
+-            obj.vertical = true;
++        const vbox = new St.BoxLayout(boxOrientation(true));
++        vbox.connect(`notify::${orientationProperty}`, (obj) => {
++            setVertical(obj, true);
+         });
+         this.add_child(vbox);
+         const valueNetUp = new St.Label({
