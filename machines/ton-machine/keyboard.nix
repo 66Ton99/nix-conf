@@ -245,9 +245,9 @@ let
       show-net = false;
       show-disk = false;
       show-fs = false;
-      cpu-display = "chart";
+      cpu-display = "both";
       mem-display = "chart";
-      cpu-show-cores = false;
+      cpu-show-cores = true;
     };
     "org/gnome/shell" = {
       enabled-extensions = [ extension.extensionUuid caffeine.extensionUuid topHat.extensionUuid dashToDock.extensionUuid "macos-osd@ton" ];
