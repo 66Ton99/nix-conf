@@ -1,6 +1,16 @@
 --- a/soft_fido2/ctap/cborcmd.py
 +++ b/soft_fido2/ctap/cborcmd.py
-@@ -231,7 +231,7 @@
+@@ -25,1 +25,2 @@
+ class CBORCommand(object):
++    _user_presence_lock = threading.Lock()
+@@ -216,2 +217,6 @@
+     def gather_user_presence(self, context='default'):
++        with CBORCommand._user_presence_lock:
++            return self._gather_user_presence(context)
++
++    def _gather_user_presence(self, context='default'):
+         """
+@@ -231,7 +236,7 @@
          if os.environ.get('SOFT_FIDO2_SKIP_UP', 'False').lower() in ['y', 'yes', '1', 'true', 't']:
              colour_print(colour=bcolors.WARNING, component='Authenticator.gather_user_presence',
                      msg='Skipping user presence check')
@@ -9,7 +19,7 @@
              return True
          
          if AuthenticatorAPI.has_cached_up(self.cid):
-@@ -262,14 +262,14 @@
+@@ -262,14 +267,14 @@
                  # D-Bus Python bindings not installed
                  fprint_available = False
          
@@ -30,7 +40,14 @@
    
          status_code = 0x02 # = STATUS_UPNEEDED (waiting for user presence)        
          colour_print(colour=bcolors.OKBLUE, component='Authenticator.gather_user_presence',
-@@ -296,7 +296,7 @@
+@@ -285,3 +290,5 @@
+-        while current_time - start_time < 15:
++        # The fprint worker may perform three 15-second scans before returning.
++        wait_timeout = 50 if fprint_available else 15
++        while current_time - start_time < wait_timeout:
+             time.sleep(0.002)
+             current_time = time.time()
+@@ -296,7 +303,7 @@
                      worker.join()
                      AuthenticatorAPI.cache_up(self.cid, "verified")
                      return True
@@ -39,7 +56,7 @@
              
              # Check for GUI click
              if MessageQueue.notify_auth.qsize() > 0:
-@@ -306,7 +306,7 @@
+@@ -306,7 +313,7 @@
                                  msg='GUI click accepted')
                      worker.interrupt()
                      worker.join()
@@ -48,7 +65,7 @@
                      return True
                  else: # User rejected, CLOSE_EVENT, or timeout. Signal the UI to dismiss the notification
                      MessageQueue.notify_sysapp.put(QueueMessageType.AUTH_RESPONSE)
-@@ -355,59 +355,61 @@
+@@ -355,59 +362,61 @@
          return self._set_rsp_fields(list(result))
  
  

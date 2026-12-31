@@ -268,8 +268,13 @@ let
     };
   };
 in {
-  # Fallback when GNOME is not handling power keys (for example on a TTY).
+  # Suspend on lid close even with external displays or AC power; logind's
+  # default docked policy is to ignore the lid switch.
   services.logind.settings.Login = {
+    HandleLidSwitch = "suspend";
+    HandleLidSwitchExternalPower = "suspend";
+    HandleLidSwitchDocked = "suspend";
+    # Fallback when GNOME is not handling power keys (for example on a TTY).
     HandlePowerKey = "lock";
     HandlePowerKeyLongPress = "lock";
   };
